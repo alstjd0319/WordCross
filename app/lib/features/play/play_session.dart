@@ -66,6 +66,21 @@ class PlaySession {
     return !p.done && p.triesLeft > 0 && board.isWordFilled(clue);
   }
 
+  /// 글자 힌트: 아직 못 푼 단어에 힌트가 남았고, 확인도 남았고, 보이지 않는 칸이 있을 때.
+  /// (확인 5번을 다 쓰면 정답 공개만 할 수 있다. 기획서 4장)
+  bool get canHint {
+    final Clue? clue = board.currentClue;
+    if (busy || clue == null) return false;
+    final p = board.progressOf(clue);
+    return !p.done && p.hintsLeft > 0 && p.triesLeft > 0 && board.hasHiddenCell(clue);
+  }
+
+  /// 정답 공개: 아직 못 푼 단어면 언제든.
+  bool get canReveal {
+    final Clue? clue = board.currentClue;
+    return !busy && clue != null && !board.progressOf(clue).done;
+  }
+
   bool get canSubmit => !busy;
 
   PlaySession copyWith({

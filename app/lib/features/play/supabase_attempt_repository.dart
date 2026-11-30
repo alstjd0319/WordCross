@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../core/supabase_errors.dart';
+import '../wrong_notes/wrong_word.dart';
 import 'attempt.dart';
 import 'attempt_repository.dart';
 
@@ -40,14 +41,46 @@ class SupabaseAttemptRepository implements AttemptRepository {
       );
 
   @override
+  Future<LetterHint> revealLetter({required int attemptId, required int clueId, required String requestId}) => _call(
+        'reveal_letter',
+        {'p_attempt_id': attemptId, 'p_clue_id': clueId, 'p_request_id': requestId},
+        LetterHint.fromJson,
+      );
+
+  @override
+  Future<String> revealWord({required int attemptId, required int clueId, required String requestId}) => _call(
+        'reveal_word',
+        {'p_attempt_id': attemptId, 'p_clue_id': clueId, 'p_request_id': requestId},
+        (j) => j['answer'] as String,
+      );
+
+  /// get_wrong_words(): 단어 철자·뜻·예문은 `words` 표를 앱이 직접 못 읽어서 RPC로 받는다.
+  @override
+  Future<List<WrongWord>> wrongWords() async {
+    final Object? res;
+    try {
+      res = await _rpc('get_wrong_words', const {}).timeout(timeout);
+    } on PostgrestException catch (e) {
+      throw AttemptFailure(_errorOf(e));
+    } catch (_) {
+      throw AttemptFailure(AttemptError.network);
+    }
+    try {
+      return [for (final r in (res as List).cast<Map>()) WrongWord.fromJson(r.cast<String, dynamic>())];
+    } catch (_) {
+      throw AttemptFailure(AttemptError.unknown);
+    }
+  }
+
+  @override
   Future<AttemptResult> finish(int attemptId) =>
       _call('finish_attempt', {'p_attempt_id': attemptId}, AttemptResult.fromJson);
 
   /// `attempts` 표는 본인 행만 읽을 수 있다 (RLS).
   @override
-  Future<Map<String, PuzzleProgress>> myProgress() async {
+  Future<List<AttemptRecord>> myAttempts() async {
     final query = rows;
-    if (query == null) return const {};
+    if (query == null) return const [];
     final List<Map<String, dynamic>> found;
     try {
       found = await query().timeout(timeout);
@@ -56,7 +89,7 @@ class SupabaseAttemptRepository implements AttemptRepository {
     } catch (_) {
       throw AttemptFailure(AttemptError.network);
     }
-    return PuzzleProgress.fromRows(found);
+    return [for (final r in found) if (r['puzzle_id'] != null) AttemptRecord.fromRow(r)];
   }
 
   Future<T> _call<T>(String function, Map<String, dynamic> params, T Function(Map<String, dynamic>) parse) async {
@@ -77,11 +110,15 @@ class SupabaseAttemptRepository implements AttemptRepository {
 
   static AttemptError _errorOf(PostgrestException e) {
     if (isLoginExpired(e)) return AttemptError.notAuthenticated;
+    // PostgREST: 그런 함수가 없음
+    if (e.code == 'PGRST202') return AttemptError.notReady;
     return switch (e.message) {
       'puzzle_not_found' => AttemptError.puzzleNotFound,
       'attempt_not_found' || 'attempt_closed' => AttemptError.attemptEnded,
       'invalid_guess' => AttemptError.invalidGuess,
       'no_tries_left' => AttemptError.noTriesLeft,
+      'no_hints_left' => AttemptError.noHintsLeft,
+      'nothing_to_reveal' => AttemptError.nothingToReveal,
       _ => AttemptError.unknown,
     };
   }

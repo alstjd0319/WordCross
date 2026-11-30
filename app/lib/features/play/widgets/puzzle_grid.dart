@@ -10,7 +10,7 @@ import '../play_state.dart';
 /// 칸 상태: 흰 칸, 검은 칸(초콜릿), 지금 단어(살구), 지금 칸(버터), 맞힌 단어(민트, 잠김).
 /// 단어를 고르면 그 단어 칸만 밝고 나머지 칸은 살짝 어두워진다 (교수님 3주차 피드백).
 /// 확인해서 틀리면 그 단어 칸에 빨간 테두리가 생기며 좌우로 흔들린다([errorCells], [shake]).
-/// 글자 힌트(라벤더)는 4주차에 더한다.
+/// 글자 힌트로 받은 칸은 라벤더(잠김).
 /// 주어진 공간에 격자 전체가 들어가게 칸 크기를 정한다. 확대·이동은 [ZoomableGrid]가 감싸서 한다.
 class PuzzleGrid extends StatelessWidget {
   const PuzzleGrid({
@@ -89,9 +89,12 @@ class PuzzleGrid extends StatelessWidget {
     final cursor = state.isCursor(r, c);
     final inWord = state.inCurrentWord(r, c);
     final locked = state.isLocked(r, c);
+    final hinted = state.isHinted(r, c);
     final color = cursor
         ? V3Colors.butter
-        : locked
+        : hinted
+            ? V3Colors.lavender
+            : locked
             ? V3Colors.mint
             : (inWord ? V3Colors.apricot : V3Colors.paper);
     final number = puzzle.numberAt(r, c);
@@ -100,7 +103,7 @@ class PuzzleGrid extends StatelessWidget {
     return Semantics(
       button: true,
       selected: cursor,
-      label: '${r + 1}행 ${c + 1}열${letter == null ? ' 빈칸' : ' $letter'}${locked ? ' 맞힘' : ''}',
+      label: '${r + 1}행 ${c + 1}열${letter == null ? ' 빈칸' : ' $letter'}${hinted ? ' 힌트' : locked ? ' 맞힘' : ''}',
       child: GestureDetector(
         key: cellKey(r, c),
         behavior: HitTestBehavior.opaque,

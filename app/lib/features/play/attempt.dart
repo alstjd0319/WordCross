@@ -16,6 +16,7 @@ class WordProgress {
     this.letterHints = 0,
     this.score = 0,
     this.answer,
+    this.hintLetters = const {},
   });
 
   factory WordProgress.fromJson(Map<String, dynamic> j) => WordProgress(
@@ -27,10 +28,17 @@ class WordProgress {
         letterHints: _int(j['letter_hints']),
         score: _int(j['score']),
         answer: j['answer'] as String?,
+        hintLetters: {
+          for (final h in (j['hint_letters'] as List? ?? const []).cast<Map>())
+            _int(h['index']): (h['letter'] as String).toUpperCase(),
+        },
       );
 
   /// 단어당 확인 횟수 (기획서 4장).
   static const maxTries = 5;
+
+  /// 단어당 글자 힌트 횟수 (기획서 4장).
+  static const maxLetterHints = 2;
 
   final int clueId;
   final bool solved;
@@ -41,31 +49,70 @@ class WordProgress {
   final int score;
   final String? answer;
 
+  /// 글자 힌트로 받은 글자. 단어 안의 위치(0부터) → 대문자.
+  final Map<int, String> hintLetters;
+
   /// 더 풀 것이 없는 단어 (맞혔거나 정답을 공개함).
   bool get done => solved || revealed;
 
-  WordProgress afterCheck(CheckResult r) => WordProgress(
+  /// 남은 글자 힌트.
+  int get hintsLeft => max(0, maxLetterHints - letterHints);
+
+  WordProgress _with({
+    bool? solved,
+    bool? revealed,
+    int? tries,
+    int? triesLeft,
+    int? letterHints,
+    int? score,
+    String? answer,
+    Map<int, String>? hintLetters,
+  }) =>
+      WordProgress(
         clueId: clueId,
+        solved: solved ?? this.solved,
+        revealed: revealed ?? this.revealed,
+        tries: tries ?? this.tries,
+        triesLeft: triesLeft ?? this.triesLeft,
+        letterHints: letterHints ?? this.letterHints,
+        score: score ?? this.score,
+        answer: answer ?? this.answer,
+        hintLetters: hintLetters ?? this.hintLetters,
+      );
+
+  WordProgress afterCheck(CheckResult r) => _with(
         solved: r.solved,
         revealed: r.revealed,
         tries: r.tries,
         triesLeft: r.triesLeft,
-        letterHints: letterHints,
         score: r.score,
-        answer: r.answer ?? answer,
+        answer: r.answer,
       );
 
   /// 서버가 no_tries_left 라고 했을 때.
-  WordProgress withoutTries() => WordProgress(
-        clueId: clueId,
-        solved: solved,
-        revealed: revealed,
-        tries: maxTries,
-        triesLeft: 0,
-        letterHints: letterHints,
-        score: score,
-        answer: answer,
+  WordProgress withoutTries() => _with(tries: maxTries, triesLeft: 0);
+
+  /// 글자 힌트를 받았을 때.
+  WordProgress afterLetterHint(LetterHint h) =>
+      _with(letterHints: h.letterHints, hintLetters: {...hintLetters, h.index: h.letter});
+
+  /// 정답을 공개했을 때. 0점이 된다.
+  WordProgress afterReveal(String word) => _with(revealed: true, score: 0, answer: word.toUpperCase());
+}
+
+/// reveal_letter 결과: 단어 안의 위치와 그 글자, 지금까지 쓴 글자 힌트 수.
+class LetterHint {
+  const LetterHint({required this.index, required this.letter, required this.letterHints});
+
+  factory LetterHint.fromJson(Map<String, dynamic> j) => LetterHint(
+        index: (j['index'] as num).toInt(),
+        letter: (j['letter'] as String).toUpperCase(),
+        letterHints: _int(j['letter_hints'], 1),
       );
+
+  final int index;
+  final String letter;
+  final int letterHints;
 }
 
 /// start_attempt 결과. [resumed]면 진행 중이던 기록을 이어 푼다.
@@ -119,7 +166,68 @@ class CheckResult {
   final String? answer;
 }
 
-/// finish_attempt 결과. 단어별 결과(`words`)는 4주차 결과 화면에서 읽는다.
+/// finish_attempt 의 단어 하나. 결과 화면용이라 못 푼 단어도 정답 철자([word])가 들어 있다.
+/// (로컬 모드는 앱에 정답이 없어 맞힌 단어만 철자가 있다.)
+class WordResult {
+  const WordResult({
+    required this.clueId,
+    required this.no,
+    required this.dir,
+    this.word,
+    this.length = 0,
+    this.meaningKo,
+    this.solved = false,
+    this.revealed = false,
+    this.tries = 0,
+    this.letterHints = 0,
+    this.score = 0,
+  });
+
+  factory WordResult.fromJson(Map<String, dynamic> j) {
+    final word = j['word'] as String?;
+    final meaning = (j['meaning_ko'] as String?)?.trim();
+    return WordResult(
+      clueId: (j['clue_id'] as num).toInt(),
+      no: _int(j['no']),
+      dir: j['dir'] as String? ?? 'across',
+      word: word,
+      length: word?.length ?? _int(j['length']),
+      meaningKo: meaning == null || meaning.isEmpty ? null : meaning,
+      solved: j['solved'] == true,
+      revealed: j['revealed'] == true,
+      tries: _int(j['tries']),
+      letterHints: _int(j['letter_hints']),
+      score: _int(j['score']),
+    );
+  }
+
+  final int clueId;
+  final int no;
+
+  /// across / down
+  final String dir;
+  final String? word;
+  final int length;
+  final String? meaningKo;
+  final bool solved;
+  final bool revealed;
+
+  /// 확인을 누른 횟수 (맞힌 확인 포함).
+  final int tries;
+  final int letterHints;
+  final int score;
+
+  /// 틀린 확인 횟수. 맞힌 단어는 마지막 확인 한 번이 정답이다.
+  int get wrongTries => solved ? max(0, tries - 1) : tries;
+
+  /// 오답 노트에 들어가는 단어: 한 번이라도 틀렸거나, 정답을 공개했거나, 끝내지 못한 단어 (기획서 4장).
+  bool get toWrongNote => revealed || !solved || wrongTries > 0;
+
+  /// 화면에 보일 철자. 모르면 글자 수만큼 물음표.
+  String get display => word ?? '?' * length;
+}
+
+/// finish_attempt 결과.
 class AttemptResult {
   const AttemptResult({
     required this.score,
@@ -127,6 +235,7 @@ class AttemptResult {
     required this.correct,
     required this.total,
     required this.durationSec,
+    this.words = const [],
   });
 
   factory AttemptResult.fromJson(Map<String, dynamic> j) => AttemptResult(
@@ -135,6 +244,9 @@ class AttemptResult {
         correct: _int(j['correct']),
         total: _int(j['total']),
         durationSec: _int(j['duration_sec']),
+        words: [
+          for (final w in (j['words'] as List? ?? const []).cast<Map>()) WordResult.fromJson(w.cast<String, dynamic>()),
+        ],
       );
 
   final int score;
@@ -142,6 +254,7 @@ class AttemptResult {
   final int correct;
   final int total;
   final int durationSec;
+  final List<WordResult> words;
 
   /// 정답률(%) = 공개 없이 맞힌 단어 ÷ 전체 단어.
   int get accuracyPercent => total == 0 ? 0 : (correct * 100 / total).round();
@@ -151,6 +264,30 @@ class AttemptResult {
     final h = durationSec ~/ 3600, m = durationSec % 3600 ~/ 60, s = durationSec % 60;
     return [if (h > 0) '$h시간', if (m > 0) '$m분', if (h == 0) '$s초'].join(' ');
   }
+
+  /// 시계 모양. 예: 11:42, 1:05:09
+  String get durationClock {
+    final h = durationSec ~/ 3600, m = durationSec % 3600 ~/ 60, s = durationSec % 60;
+    String two(int v) => v.toString().padLeft(2, '0');
+    return h > 0 ? '$h:${two(m)}:${two(s)}' : '$m:${two(s)}';
+  }
+
+  /// 쓴 글자 힌트 수.
+  int get letterHints => words.fold(0, (sum, w) => sum + w.letterHints);
+
+  /// 오답 노트에 들어간 단어. 정답 공개 → 못 끝냄 → 많이 틀린 순.
+  List<WordResult> get wrongWords {
+    int rank(WordResult w) => w.revealed ? 0 : (!w.solved ? 1 : 2);
+    return [...words.where((w) => w.toWrongNote)]..sort((a, b) {
+        final r = rank(a) - rank(b);
+        if (r != 0) return r;
+        final t = b.wrongTries - a.wrongTries;
+        return t != 0 ? t : a.clueId - b.clueId;
+      });
+  }
+
+  /// 맞힌 단어 (공개하지 않고). 단서 순서 그대로.
+  List<WordResult> get solvedWords => [...words.where((w) => w.solved && !w.revealed)];
 }
 
 /// 확인 요청마다 붙이는 고유 번호(UUID v4). 같은 번호로 다시 보내면 서버가 한 번만 처리한다.
@@ -161,6 +298,40 @@ String newRequestId([Random? random]) {
   b[8] = (b[8] & 0x3f) | 0x80;
   final hex = [for (final x in b) x.toRadixString(16).padLeft(2, '0')].join();
   return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+}
+
+/// `attempts` 표의 내 행 하나 (퍼즐 목록 상태·홈 최근 기록·연속 학습 일수에 씀).
+class AttemptRecord {
+  const AttemptRecord({
+    required this.puzzleId,
+    required this.status,
+    required this.startedAt,
+    this.finishedAt,
+    this.score = 0,
+    this.totalCount = 0,
+  });
+
+  /// 행: puzzle_id, status, started_at, finished_at, score, total_count
+  factory AttemptRecord.fromRow(Map<String, dynamic> r) => AttemptRecord(
+        puzzleId: r['puzzle_id'] as String,
+        status: r['status'] as String? ?? 'in_progress',
+        startedAt: DateTime.tryParse(r['started_at'] as String? ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0),
+        finishedAt: DateTime.tryParse(r['finished_at'] as String? ?? ''),
+        score: _int(r['score']),
+        totalCount: _int(r['total_count']),
+      );
+
+  final String puzzleId;
+
+  /// in_progress / finished / abandoned
+  final String status;
+  final DateTime startedAt;
+  final DateTime? finishedAt;
+  final int score;
+  final int totalCount;
+
+  bool get finished => status == 'finished';
+  int get maxScore => totalCount * 100;
 }
 
 /// 퍼즐 목록에 보여 줄 내 풀이 상태 (교수님 3주차 피드백).
@@ -178,21 +349,21 @@ class PuzzleProgress {
 
   /// `attempts` 표의 내 행들(puzzle_id, status, started_at, score, total_count)을 퍼즐별로 묶는다.
   /// 진행 중이어도 시작한 지 24시간이 지났으면 서버가 포기로 정리할 기록이라 세지 않는다.
-  static Map<String, PuzzleProgress> fromRows(List<Map<String, dynamic>> rows, {DateTime? now}) {
+  static Map<String, PuzzleProgress> fromRows(List<Map<String, dynamic>> rows, {DateTime? now}) =>
+      fromRecords([for (final r in rows) if (r['puzzle_id'] != null) AttemptRecord.fromRow(r)], now: now);
+
+  static Map<String, PuzzleProgress> fromRecords(Iterable<AttemptRecord> records, {DateTime? now}) {
     final at = now ?? DateTime.now();
     final best = <String, (int, int)>{};
     final inProgress = <String>{};
-    for (final r in rows) {
-      final id = r['puzzle_id'] as String?;
-      if (id == null) continue;
-      switch (r['status']) {
+    for (final r in records) {
+      final id = r.puzzleId;
+      switch (r.status) {
         case 'finished':
-          final score = _int(r['score']), max = _int(r['total_count']) * 100;
           final prev = best[id];
-          if (prev == null || score > prev.$1) best[id] = (score, max);
+          if (prev == null || r.score > prev.$1) best[id] = (r.score, r.maxScore);
         case 'in_progress':
-          final started = DateTime.tryParse(r['started_at'] as String? ?? '');
-          if (started == null || at.difference(started) < const Duration(hours: 24)) inProgress.add(id);
+          if (at.difference(r.startedAt) < const Duration(hours: 24)) inProgress.add(id);
       }
     }
     return {

@@ -1,42 +1,352 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../shared/widgets.dart';
 import '../auth/auth_providers.dart';
+import '../auth/login_expired.dart';
+import '../play/attempt.dart';
+import '../play/play_providers.dart';
+import '../play/puzzle.dart';
+import '../play/puzzle_repository.dart';
+import '../puzzles/level_badge.dart';
+import '../wrong_notes/wrong_word.dart';
+import 'home_summary.dart';
 
-/// Figma 2-1 홈. 오늘의 퍼즐·연속 학습 일수·최근 기록은 4주차에 채운다.
+/// Figma v3 2-1 홈.
+///
+/// 인사·연속 학습 일수, 오늘의 퍼즐, 난이도별 시작, 복습할 단어, 최근 기록.
+/// 오늘의 퍼즐은 서버의 선택 기능이 생기기 전까지 앱이 날짜로 고른다 ([todayPuzzle]).
 class HomeScreen extends ConsumerWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.clock});
+
+  /// 테스트에서 오늘 날짜를 고정한다.
+  final DateTime Function()? clock;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final text = Theme.of(context).textTheme;
+    final now = (clock ?? DateTime.now)();
+    // 홈이 처음 불러오는 목록·기록에서 로그인이 풀린 것을 알면 로그인 화면으로 보낸다.
+    void onLoad(AsyncValue<Object?> v) {
+      if (v.error case PuzzleFailure(loginExpired: true)) expireLogin(context, ref);
+    }
+    ref.listen(puzzleListProvider, (_, next) => onLoad(next));
+    ref.listen(myAttemptsProvider, (_, next) => onLoad(next));
     final name = ref.watch(currentUserProvider).value?.displayName;
+    final puzzles = ref.watch(puzzleListProvider).value ?? const <PuzzleSummary>[];
+    final attempts = ref.watch(myAttemptsProvider).value ?? const <AttemptRecord>[];
+    final progress = ref.watch(puzzleProgressProvider).value ?? const <String, PuzzleProgress>{};
+    // 오답 노트는 서버 함수가 없으면 실패한다. 그때는 복습 줄에 숫자 없이 보여 준다.
+    final wrong = ref.watch(wrongWordsProvider).value;
+    final today = todayPuzzle(puzzles, now);
+    final streak = streakDays(attempts, now);
+    final recent = recentRecords(attempts);
+    final byId = {for (final p in puzzles) p.id: p};
+
     return Scaffold(
+      backgroundColor: V3Colors.cream,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        child: RefreshIndicator(
+          color: V3Colors.peach,
+          onRefresh: () async {
+            ref.invalidate(myAttemptsProvider);
+            ref.invalidate(wrongWordsProvider);
+            await ref.refresh(puzzleListProvider.future).catchError((_) => <PuzzleSummary>[]);
+          },
+          child: ListView(
+            key: const ValueKey('home-list'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
             children: [
-              Text(
-                name == null ? '안녕하세요' : '안녕하세요, $name님',
-                style: text.labelLarge!.copyWith(color: context.wcColors.textMuted),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      name == null ? '안녕하세요' : '안녕하세요, $name님',
+                      style: V3Text.caption.copyWith(fontSize: 14),
+                    ),
+                  ),
+                  if (streak > 0) _StreakChip(days: streak),
+                ],
               ),
               const SizedBox(height: 4),
-              Text('오늘도 한 판 풀어 볼까요?', style: text.titleLarge),
-              const Expanded(
-                child: ComingSoon(
-                  cat: 'peek_ginger',
-                  title: '오늘의 퍼즐',
-                  description: '오늘의 퍼즐, 난이도별 시작, 연속 학습 일수가 4주차에 이곳에 들어가요.',
-                ),
+              Text('오늘도 한 판 풀어 볼까요?', style: V3Text.title.copyWith(fontSize: 24)),
+              const SizedBox(height: 16),
+              _TodayCard(
+                puzzle: today,
+                progress: today == null ? PuzzleProgress.none : progress[today.id] ?? PuzzleProgress.none,
+                onStart: today == null ? null : () => context.push(Routes.puzzleDetailPath(today.id)),
               ),
+              const SizedBox(height: 20),
+              Text('난이도별 시작', style: V3Text.button.copyWith(fontSize: 17)),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  for (final (i, level) in PuzzleLevel.values.indexed) ...[
+                    if (i > 0) const SizedBox(width: 10),
+                    Expanded(child: _LevelTile(level: level, onTap: () => context.go(Routes.puzzlesOf(level.name)))),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 14),
+              _ReviewRow(words: wrong, now: now, onTap: () => context.go(Routes.wrongNotes)),
+              const SizedBox(height: 20),
+              Text('최근 기록', style: V3Text.button.copyWith(fontSize: 17)),
+              const SizedBox(height: 6),
+              if (recent.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Text('아직 푼 퍼즐이 없어요. 오늘의 퍼즐부터 풀어 볼까요?', style: V3Text.caption),
+                )
+              else
+                for (final (i, r) in recent.indexed) ...[
+                  if (i > 0) const DashedDivider(),
+                  _RecentRow(record: r, summary: byId[r.puzzleId], now: now),
+                ],
             ],
           ),
         ),
       ),
     );
   }
+}
+
+class _StreakChip extends StatelessWidget {
+  const _StreakChip({required this.days});
+
+  final int days;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const ValueKey('home-streak'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: V3Colors.apricot,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: V3Colors.cocoa, width: 1.5),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.local_fire_department_outlined, size: 16, color: V3Colors.cocoa),
+          const SizedBox(width: 3),
+          Text('$days일 연속', style: V3Text.button.copyWith(fontSize: 13)),
+        ],
+      ),
+    );
+  }
+}
+
+/// 오늘의 퍼즐 카드 (버터).
+class _TodayCard extends StatelessWidget {
+  const _TodayCard({required this.puzzle, required this.progress, required this.onStart});
+
+  final PuzzleSummary? puzzle;
+  final PuzzleProgress progress;
+  final VoidCallback? onStart;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = puzzle;
+    final minutes = p?.estimatedMinutes;
+    final best = progress.bestScore;
+    final button = switch (progress.status) {
+      PuzzleStatus.finished => '다시 풀기',
+      PuzzleStatus.inProgress => '이어 풀기',
+      PuzzleStatus.notStarted => '시작하기',
+    };
+    return Container(
+      key: const ValueKey('home-today'),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      decoration: v3Box(color: V3Colors.butter, radius: 20, borderWidth: 2.5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('오늘의 퍼즐', style: V3Text.caption.copyWith(fontFamily: V3Fonts.jua, color: V3Colors.cocoa)),
+                    const SizedBox(height: 4),
+                    Text(p?.title ?? '퍼즐을 불러오는 중이에요', style: V3Text.title.copyWith(fontSize: p == null ? 18 : 26)),
+                    if (p != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        [p.sizeLabel, '단어 ${p.wordCount}개', if (minutes != null) '약 $minutes분'].join(' · '),
+                        style: V3Text.caption.copyWith(color: V3Colors.cocoa),
+                      ),
+                    ],
+                    if (best != null) ...[
+                      const SizedBox(height: 2),
+                      Text('최고 $best점', style: V3Text.caption.copyWith(color: V3Colors.cocoa)),
+                    ],
+                  ],
+                ),
+              ),
+              const CatImage('loaf_siam', height: 44),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(
+            height: 46,
+            decoration: v3Box(radius: 16, borderWidth: 2.5),
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                key: const ValueKey('home-today-start'),
+                borderRadius: BorderRadius.circular(16),
+                onTap: onStart,
+                child: Center(child: Text(button, style: V3Text.button.copyWith(fontSize: 17))),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LevelTile extends StatelessWidget {
+  const _LevelTile({required this.level, required this.onTap});
+
+  final PuzzleLevel level;
+  final VoidCallback onTap;
+
+  /// 기획서 5장: 격자 크기와 목표 시간 (초안).
+  static const _info = {
+    PuzzleLevel.beginner: ('9~11칸', '5~8분'),
+    PuzzleLevel.intermediate: ('13칸', '10~15분'),
+    PuzzleLevel.advanced: ('15칸', '15~25분'),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final (size, time) = _info[level]!;
+    return Container(
+      decoration: v3Box(color: levelColor(level), radius: 16),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          key: ValueKey('home-level-${level.name}'),
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 8, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(level.label, style: V3Text.title.copyWith(fontSize: 19)),
+                const SizedBox(height: 4),
+                Text(size, style: V3Text.caption.copyWith(color: V3Colors.cocoa, fontSize: 12)),
+                Text(time, style: V3Text.caption.copyWith(color: V3Colors.cocoa, fontSize: 12)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 복습할 단어 줄. 오답 노트를 못 불러오면(서버 준비 전 등) 숫자 없이 보여 준다.
+class _ReviewRow extends StatelessWidget {
+  const _ReviewRow({required this.words, required this.now, required this.onTap});
+
+  final List<WrongWord>? words;
+  final DateTime now;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final due = words?.where((w) => w.statusAt(now) == ReviewStatus.due).length;
+    return Container(
+      decoration: v3Box(radius: 18),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          key: const ValueKey('home-review'),
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: v3Box(color: V3Colors.apricot, radius: 12, shadow: false),
+                  child: const Icon(Icons.notifications_none, color: V3Colors.cocoa),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        due == null ? '오답 노트' : '복습할 단어 $due개',
+                        style: V3Text.button.copyWith(fontSize: 16),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        due == null || due > 0 ? '틀린 단어를 오답 노트에서 다시 봐요' : '오늘 복습할 단어를 다 봤어요',
+                        style: V3Text.caption.copyWith(fontSize: 12.5),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right, color: V3Colors.cocoa),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RecentRow extends StatelessWidget {
+  const _RecentRow({required this.record, required this.summary, required this.now});
+
+  final AttemptRecord record;
+  final PuzzleSummary? summary;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final level = summary?.level ?? _levelFromId(record.puzzleId);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          LevelBadge(level: level, size: 34),
+          const SizedBox(width: 10),
+          Expanded(child: Text(puzzleTitle(record.puzzleId, level), style: V3Text.button.copyWith(fontSize: 16))),
+          Text('${record.score}점', style: V3Text.button.copyWith(fontSize: 16)),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 44,
+            child: Text(
+              relativeDay(record.finishedAt!, now),
+              textAlign: TextAlign.end,
+              style: V3Text.caption.copyWith(fontSize: 12),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 목록을 아직 못 받았을 때 id 앞부분으로 난이도를 짐작한다 (beg-001 → beginner).
+  static String _levelFromId(String id) => switch (id.split('-').first) {
+        'beg' => 'beginner',
+        'mid' => 'intermediate',
+        'adv' => 'advanced',
+        _ => 'beginner',
+      };
 }

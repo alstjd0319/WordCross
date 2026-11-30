@@ -1,3 +1,4 @@
+import '../wrong_notes/wrong_word.dart';
 import 'attempt.dart';
 import 'puzzle_repository.dart';
 
@@ -12,6 +13,16 @@ enum AttemptError {
   attemptEnded('이 풀이는 끝났어요.'),
   invalidGuess('단어의 칸을 모두 채워 주세요.'),
   noTriesLeft('확인 5번을 다 썼어요. 정답 공개만 할 수 있어요.'),
+  noHintsLeft('이 단어의 글자 힌트를 다 썼어요.'),
+
+  /// 단어의 모든 칸이 이미 보임 (교차하는 단어로 채워졌거나 힌트로 받음).
+  nothingToReveal('이미 모든 글자가 보여요.'),
+
+  /// 정답을 모르는 로컬 모드에서 글자 힌트·정답 공개를 누름.
+  unavailable('로컬 모드에서는 쓸 수 없어요.'),
+
+  /// 서버에 아직 그 함수가 없음 (글자 힌트·정답 공개·오답 노트 RPC가 만들어지기 전).
+  notReady('아직 서버에 준비되지 않은 기능이에요.'),
   unknown('요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.');
 
   const AttemptError(this.message);
@@ -40,9 +51,19 @@ abstract interface class AttemptRepository {
     required String requestId,
   });
 
+  /// 글자 힌트: 아직 보이지 않는 칸 하나의 글자를 받는다 (단어당 2회, 1회 −20점).
+  /// [requestId]가 같으면 서버가 한 번만 처리한다 (같은 결과를 돌려줌).
+  Future<LetterHint> revealLetter({required int attemptId, required int clueId, required String requestId});
+
+  /// 정답 공개: 단어의 정답 철자를 받는다. 그 단어는 0점이 된다.
+  Future<String> revealWord({required int attemptId, required int clueId, required String requestId});
+
   /// 퍼즐을 끝낸다. 이미 끝낸 기록이면 같은 결과를 돌려준다.
   Future<AttemptResult> finish(int attemptId);
 
-  /// 퍼즐 id → 내 풀이 상태 (푼 퍼즐, 푸는 중인 퍼즐). 없는 퍼즐은 아직 안 푼 퍼즐이다.
-  Future<Map<String, PuzzleProgress>> myProgress();
+  /// 내 오답 노트. 제출할 때 서버가 틀린·공개한·못 푼 단어를 쌓는다 (기획서 4장).
+  Future<List<WrongWord>> wrongWords();
+
+  /// 내 풀이 기록 (`attempts` 표의 본인 행). 퍼즐 목록 상태, 홈의 최근 기록·연속 학습 일수에 쓴다.
+  Future<List<AttemptRecord>> myAttempts();
 }

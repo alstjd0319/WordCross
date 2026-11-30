@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/auth_providers.dart';
+import '../wrong_notes/wrong_word.dart';
 import 'attempt.dart';
 import 'attempt_repository.dart';
 import 'play_session.dart';
@@ -36,6 +37,16 @@ final puzzleListProvider = FutureProvider<List<PuzzleSummary>>(
   retry: _retryUnlessPuzzleFailure,
 );
 
+/// 내 오답 노트. 오답 노트 탭에 머무는 동안 유지하고, 제출하거나 당겨서 새로고침하면 다시 받는다.
+final wrongWordsProvider = FutureProvider<List<WrongWord>>(
+  (ref) async {
+    final repository = ref.watch(attemptRepositoryProvider);
+    final userId = await ref.watch(currentUserProvider.selectAsync((u) => u?.id));
+    return userId == null ? const [] : repository.wrongWords();
+  },
+  retry: _retryUnlessPuzzleFailure,
+);
+
 /// 퍼즐 id → 퍼즐 틀과 힌트. 화면을 떠나면 버린다.
 final puzzleProvider = FutureProvider.autoDispose.family<PuzzleData, String>(
   (ref, puzzleId) => ref.watch(puzzleRepositoryProvider).fetchPuzzle(puzzleId),
@@ -45,10 +56,16 @@ final puzzleProvider = FutureProvider.autoDispose.family<PuzzleData, String>(
 /// 퍼즐 id → 내 풀이 상태 (퍼즐 목록의 완료·푸는 중 표시). 풀이를 시작하거나 제출하면 다시 받는다.
 /// 불러오지 못하면 목록은 표시 없이 그대로 보인다.
 final puzzleProgressProvider = FutureProvider<Map<String, PuzzleProgress>>(
+  (ref) async => PuzzleProgress.fromRecords(await ref.watch(myAttemptsProvider.future)),
+  retry: _retryUnlessPuzzleFailure,
+);
+
+/// 내 풀이 기록. 퍼즐 목록 상태와 홈(최근 기록·연속 학습 일수)이 같이 쓴다. 풀이를 시작하거나 제출하면 다시 받는다.
+final myAttemptsProvider = FutureProvider<List<AttemptRecord>>(
   (ref) async {
     final repository = ref.watch(attemptRepositoryProvider);
     final userId = await ref.watch(currentUserProvider.selectAsync((u) => u?.id));
-    return userId == null ? const {} : repository.myProgress();
+    return userId == null ? const [] : repository.myAttempts();
   },
   retry: _retryUnlessPuzzleFailure,
 );
@@ -57,7 +74,7 @@ final puzzleProgressProvider = FutureProvider<Map<String, PuzzleProgress>>(
 final attemptProvider = FutureProvider.autoDispose.family<AttemptStart, String>(
   (ref, puzzleId) async {
     final start = await ref.watch(attemptRepositoryProvider).start(puzzleId);
-    if (!start.resumed) ref.invalidate(puzzleProgressProvider);
+    if (!start.resumed) ref.invalidate(myAttemptsProvider);
     return start;
   },
   retry: _retryUnlessPuzzleFailure,
@@ -75,6 +92,9 @@ class PlayController extends Notifier<PlaySession> {
 
   /// 응답을 받지 못한 확인 요청. 같은 단어·같은 답을 다시 보낼 때 같은 요청 번호를 쓴다.
   _PendingCheck? _pending;
+
+  /// 응답을 못 받은 글자 힌트·정답 공개 (단서 id, 요청 번호). 다시 보낼 때 같은 번호를 써서 두 번 깎이지 않게 한다.
+  (int, String)? _pendingHint, _pendingReveal;
 
   /// 안내의 "다시 시도"를 누르면 할 일.
   Future<void> Function()? _retry;
@@ -179,6 +199,59 @@ class PlayController extends Notifier<PlaySession> {
     return PlayNotice('아직 아니에요. 확인이 ${r.triesLeft}번 남았어요.', tone: NoticeTone.error);
   }
 
+  /// 글자 힌트: 지금 단어의 안 보이는 칸 하나를 채운다. 연결이 끊겨 다시 보낼 때는 같은 요청 번호를 쓴다.
+  Future<void> revealLetter() async {
+    if (!state.canHint) return;
+    final clue = state.board.currentClue!;
+    final requestId = _pendingHint?.$1 == clue.id ? _pendingHint!.$2 : newRequestId();
+    _pendingHint = (clue.id, requestId);
+    final attemptId = state.attemptId;
+    state = state.copyWith(checking: true, notice: () => null);
+    try {
+      final h = await ref.read(attemptRepositoryProvider).revealLetter(attemptId: attemptId, clueId: clue.id, requestId: requestId);
+      if (!ref.mounted || state.attemptId != attemptId) return;
+      _pendingHint = null;
+      final board = state.board.applyLetterHint(clue, h);
+      final left = board.progressOf(clue).hintsLeft;
+      state = state.copyWith(
+        board: board,
+        checking: false,
+        notice: () => PlayNotice('${h.index + 1}번째 글자는 ${h.letter}예요. 맞히면 −20점 (힌트 $left번 남음)'),
+      );
+    } on AttemptFailure catch (e) {
+      if (!ref.mounted || state.attemptId != attemptId) return;
+      if (e.error != AttemptError.network) _pendingHint = null;
+      state = state.copyWith(checking: false);
+      _fail(e, retry: revealLetter);
+    }
+  }
+
+  /// 정답 공개: 지금 단어의 정답을 채운다. 그 단어는 0점. 화면이 먼저 확인 창을 띄운다.
+  Future<void> revealWord() async {
+    if (!state.canReveal) return;
+    final clue = state.board.currentClue!;
+    final requestId = _pendingReveal?.$1 == clue.id ? _pendingReveal!.$2 : newRequestId();
+    _pendingReveal = (clue.id, requestId);
+    final attemptId = state.attemptId;
+    state = state.copyWith(checking: true, notice: () => null);
+    try {
+      final word = await ref.read(attemptRepositoryProvider).revealWord(attemptId: attemptId, clueId: clue.id, requestId: requestId);
+      if (!ref.mounted || state.attemptId != attemptId) return;
+      _pendingReveal = null;
+      final board = state.board.applyReveal(clue, word);
+      state = state.copyWith(
+        board: board,
+        checking: false,
+        notice: () => PlayNotice('정답은 ${word.toUpperCase()}예요. 이 단어는 0점이고 오답 노트에 들어가요.'),
+      );
+    } on AttemptFailure catch (e) {
+      if (!ref.mounted || state.attemptId != attemptId) return;
+      if (e.error != AttemptError.network) _pendingReveal = null;
+      state = state.copyWith(checking: false);
+      _fail(e, retry: revealWord);
+    }
+  }
+
   /// 제출: 퍼즐을 끝낸다. 못 푼 단어가 있으면 화면이 먼저 확인 창을 띄운다.
   Future<void> submit() async {
     if (!state.canSubmit) return;
@@ -188,7 +261,8 @@ class PlayController extends Notifier<PlaySession> {
       final result = await ref.read(attemptRepositoryProvider).finish(attemptId);
       if (!ref.mounted || state.attemptId != attemptId) return;
       state = state.copyWith(submitting: false, result: result);
-      ref.invalidate(puzzleProgressProvider);
+      ref.invalidate(wrongWordsProvider);
+      ref.invalidate(myAttemptsProvider);
     } on AttemptFailure catch (e) {
       if (!ref.mounted || state.attemptId != attemptId) return;
       state = state.copyWith(submitting: false);
@@ -205,7 +279,12 @@ class PlayController extends Notifier<PlaySession> {
       case AttemptError.network || AttemptError.unknown:
         _retry = retry;
         state = state.copyWith(notice: () => PlayNotice(e.message, tone: NoticeTone.error, canRetry: true));
-      case AttemptError.invalidGuess || AttemptError.noTriesLeft:
+      case AttemptError.invalidGuess ||
+            AttemptError.noTriesLeft ||
+            AttemptError.noHintsLeft ||
+            AttemptError.nothingToReveal ||
+            AttemptError.unavailable ||
+            AttemptError.notReady:
         state = state.copyWith(notice: () => PlayNotice(e.message, tone: NoticeTone.error));
     }
   }

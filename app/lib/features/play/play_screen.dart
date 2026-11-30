@@ -12,13 +12,14 @@ import 'play_providers.dart';
 import 'play_session.dart';
 import 'play_state.dart';
 import 'puzzle_repository.dart';
+import 'result_screen.dart';
 import 'widgets/letter_keyboard.dart';
 import 'widgets/zoomable_grid.dart';
 
 /// Figma v3 3-1 퍼즐 풀이. 하단 메뉴 없이 root navigator에 올린다.
 ///
 /// 격자, 칸 선택, 전용 키보드, 힌트(2주차), 확대·이동, 확인·제출, 격자 위 힌트 말풍선(3주차).
-/// 글자 힌트·정답 공개와 결과 화면은 4주차라 자리만 두고, 제출하면 간단한 완료 안내를 보여 준다.
+/// 제출하면 결과 화면(4주차)으로 간다. 글자 힌트·정답 공개는 4주차라 아직 자리만 있다.
 class PlayScreen extends ConsumerWidget {
   const PlayScreen({super.key, required this.puzzleId});
 
@@ -106,7 +107,7 @@ class _PlayView extends ConsumerWidget {
     final state = session.board;
     final play = ref.read(playProvider(puzzleId).notifier);
     ref.listen(playProvider(puzzleId), (prev, next) {
-      if (prev?.result == null && next.result != null) _showResult(context, next.result!);
+      if (prev?.result == null && next.result != null) _showResult(context, state, next.result!);
       if (prev?.end == null && next.end != null) _onEnd(context, ref, next.end!);
     });
 
@@ -148,7 +149,16 @@ class _PlayView extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 10),
-              _ActionRow(checking: session.checking, onCheck: session.canCheck ? play.checkWord : null),
+              _ActionRow(
+                checking: session.checking,
+                onCheck: session.canCheck ? play.checkWord : null,
+                onHint: session.canHint ? play.revealLetter : null,
+                onReveal: session.canReveal ? () => _reveal(context, play) : null,
+                hintsLeft: switch (state.currentClue) {
+                  final clue? => state.progressOf(clue).hintsLeft,
+                  null => 0,
+                },
+              ),
               const SizedBox(height: 14),
               LetterKeyboard(onLetter: play.typeLetter, onBackspace: play.backspace),
             ],
@@ -156,6 +166,19 @@ class _PlayView extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  /// 정답 공개는 되돌릴 수 없어서 먼저 묻는다.
+  Future<void> _reveal(BuildContext context, PlayController play) async {
+    final ok = await showV3Dialog<bool>(
+      context,
+      title: '정답을 볼까요?',
+      message: '이 단어는 0점이 되고\n오답 노트에 들어가요.',
+      cancelLabel: '계속 풀기',
+      confirmLabel: '정답 보기',
+      confirmValue: true,
+    );
+    if (ok == true && context.mounted) await play.revealWord();
   }
 
   /// 못 푼 단어가 있으면 먼저 확인 창을 띄운다 (기획서 4장).
@@ -175,20 +198,12 @@ class _PlayView extends ConsumerWidget {
     await play.submit();
   }
 
-  /// 결과 화면(4주차) 전까지 쓰는 간단한 완료 안내. 닫으면 퍼즐 목록으로 간다.
-  Future<void> _showResult(BuildContext context, AttemptResult r) async {
-    await showV3Dialog<bool>(
-      context,
-      title: '퍼즐 완료!',
-      message: '${r.score} / ${r.maxScore}점\n'
-          '정답률 ${r.accuracyPercent}% (${r.correct}/${r.total})\n'
-          '소요 시간 ${r.durationLabel} (중간에 멈춘 시간 포함)',
-      cat: 'loaf_calico',
-      confirmLabel: '퍼즐 목록으로',
-      confirmValue: true,
-      dismissible: false,
+  /// 결과 화면으로. 풀이 화면은 닫히고, 결과에서 뒤로 가면 퍼즐 목록으로 간다.
+  void _showResult(BuildContext context, PlayState state, AttemptResult r) {
+    context.go(
+      Routes.resultPath(state.puzzle.id),
+      extra: ResultArgs(puzzleId: state.puzzle.id, level: state.puzzle.level, result: r),
     );
-    if (context.mounted) context.go(Routes.puzzles);
   }
 
   Future<void> _onEnd(BuildContext context, WidgetRef ref, SessionEnd end) async {
@@ -318,18 +333,44 @@ class _Progress extends StatelessWidget {
 
 /// 확인(3주차)과 글자 힌트·정답 공개(4주차, 지금은 자리만).
 class _ActionRow extends StatelessWidget {
-  const _ActionRow({required this.checking, required this.onCheck});
+  const _ActionRow({
+    required this.checking,
+    required this.onCheck,
+    required this.onHint,
+    required this.onReveal,
+    required this.hintsLeft,
+  });
 
   final bool checking;
   final VoidCallback? onCheck;
+  final VoidCallback? onHint;
+  final VoidCallback? onReveal;
+
+  /// 지금 단어에 남은 글자 힌트. 버튼 옆 동그라미에 보인다.
+  final int hintsLeft;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        const Expanded(child: _V3Button(label: '글자 힌트', icon: Icons.lightbulb_outline, onPressed: null)),
+        Expanded(
+          child: _V3Button(
+            key: const ValueKey('play-hint'),
+            label: '글자 힌트',
+            icon: Icons.lightbulb_outline,
+            badge: '$hintsLeft',
+            onPressed: onHint,
+          ),
+        ),
         const SizedBox(width: 8),
-        const Expanded(child: _V3Button(label: '정답 공개', icon: Icons.visibility_outlined, onPressed: null)),
+        Expanded(
+          child: _V3Button(
+            key: const ValueKey('play-reveal'),
+            label: '정답 공개',
+            icon: Icons.visibility_outlined,
+            onPressed: onReveal,
+          ),
+        ),
         const SizedBox(width: 8),
         Expanded(
           child: _V3Button(
@@ -345,9 +386,20 @@ class _ActionRow extends StatelessWidget {
 }
 
 class _V3Button extends StatelessWidget {
-  const _V3Button({super.key, required this.label, required this.onPressed, this.icon, this.color = V3Colors.paper, this.width});
+  const _V3Button({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.color = V3Colors.paper,
+    this.width,
+    this.badge,
+  });
 
   final String label;
+
+  /// 글자 오른쪽의 작은 동그라미 숫자 (남은 글자 힌트).
+  final String? badge;
   final IconData? icon;
   final Color color;
   final double? width;
@@ -383,6 +435,20 @@ class _V3Button extends StatelessWidget {
                     children: [
                       if (icon != null) ...[Icon(icon, size: 18, color: fg), const SizedBox(width: 4)],
                       Text(label, style: V3Text.button.copyWith(color: fg)),
+                      if (badge != null) ...[
+                        const SizedBox(width: 4),
+                        Container(
+                          width: 18,
+                          height: 18,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: enabled ? V3Colors.butter : V3Colors.cream,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: fg, width: 1.5),
+                          ),
+                          child: Text(badge!, style: V3Text.word(10.5, color: fg)),
+                        ),
+                      ],
                     ],
                   ),
                 ),

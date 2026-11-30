@@ -17,7 +17,10 @@ import 'level_badge.dart';
 /// 공개된 퍼즐을 난이도별로 걸러 보여 준다. 카드를 누르면 퍼즐 상세(2-3)로 간다.
 /// "안 푼 퍼즐 먼저", "완료·점수" 표시는 풀이 기록이 생기는 4주차에 더한다.
 class PuzzleListScreen extends ConsumerStatefulWidget {
-  const PuzzleListScreen({super.key});
+  const PuzzleListScreen({super.key, this.level});
+
+  /// 주소의 ?level= 로 들어온 난이도 (홈의 "난이도별 시작"). 바뀌면 필터도 바뀐다.
+  final PuzzleLevel? level;
 
   @override
   ConsumerState<PuzzleListScreen> createState() => _PuzzleListScreenState();
@@ -25,13 +28,19 @@ class PuzzleListScreen extends ConsumerStatefulWidget {
 
 class _PuzzleListScreenState extends ConsumerState<PuzzleListScreen> {
   /// null 이면 전체.
-  PuzzleLevel? _filter;
+  late PuzzleLevel? _filter = widget.level;
+
+  @override
+  void didUpdateWidget(PuzzleListScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.level != oldWidget.level) _filter = widget.level;
+  }
 
   /// 카드 모서리에 고개를 내미는 고양이. 카드마다 돌아가며 쓴다.
   static const _peekCats = ['peek_calico', 'peek_tux', 'peek_ginger', 'peek_siam', 'peek_tabby', 'peek_cream'];
 
   Future<void> _refresh() {
-    ref.invalidate(puzzleProgressProvider);
+    ref.invalidate(myAttemptsProvider);
     return ref.refresh(puzzleListProvider.future).catchError((_) => <PuzzleSummary>[]);
   }
 

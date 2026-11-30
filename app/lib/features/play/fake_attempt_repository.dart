@@ -1,7 +1,9 @@
 import 'dart:math';
 
+import '../wrong_notes/wrong_word.dart';
 import 'attempt.dart';
 import 'attempt_repository.dart';
+import 'puzzle.dart';
 import 'puzzle_repository.dart';
 import 'sample_puzzles.dart';
 
@@ -22,31 +24,46 @@ class _Attempt {
   final Map<int, int> lengths;
   final Map<int, WordProgress> words;
   final startedAt = DateTime.now();
+  DateTime? finishedAt;
   final lastGuess = <int, String>{};
   final lastRequest = <int, (String, CheckResult)>{};
+  final lastHint = <int, (String, LetterHint)>{};
   AttemptResult? result;
 }
 
 /// Supabase 접속 정보가 없을 때(로컬 모드)와 테스트에서 쓰는 풀이 저장소.
 /// 서버 함수와 같은 규칙(5번 제한, 같은 오답, 요청 번호, 점수, 이어 풀기)을 메모리 안에서 따른다.
 class FakeAttemptRepository implements AttemptRepository {
-  FakeAttemptRepository(this._puzzles, {this.isCorrect = sampleIsCorrect});
+  FakeAttemptRepository(this._puzzles, {this.isCorrect = sampleIsCorrect, this.answerOf, DateTime Function()? clock})
+      : _now = clock ?? DateTime.now;
 
   final PuzzleRepository _puzzles;
   final bool Function(String puzzleId, int clueId, String guess) isCorrect;
+
+  /// 결과 화면에 보여 줄 못 푼 단어의 철자 (테스트용). 로컬 모드는 앱에 정답이 없어 비워 둔다.
+  final String? Function(String puzzleId, int clueId)? answerOf;
+
+  final DateTime Function() _now;
+
+  /// 오답 노트 (단어 → 기록). 서버의 오답 자동 기록과 같은 규칙: 새로 틀리면 1번 상자, 다음 날 복습.
+  final _wrong = <String, WrongWord>{};
+
+  @override
+  Future<List<WrongWord>> wrongWords() async => _wrong.values.toList();
   final _attempts = <int, _Attempt>{};
 
   @override
-  Future<Map<String, PuzzleProgress>> myProgress() async => PuzzleProgress.fromRows([
+  Future<List<AttemptRecord>> myAttempts() async => [
         for (final a in _attempts.values)
-          {
-            'puzzle_id': a.puzzleId,
-            'status': a.result == null ? 'in_progress' : 'finished',
-            'started_at': a.startedAt.toIso8601String(),
-            'score': a.result?.score ?? 0,
-            'total_count': a.words.length,
-          },
-      ]);
+          AttemptRecord(
+            puzzleId: a.puzzleId,
+            status: a.result == null ? 'in_progress' : 'finished',
+            startedAt: a.startedAt,
+            finishedAt: a.finishedAt,
+            score: a.result?.score ?? 0,
+            totalCount: a.words.length,
+          ),
+      ];
 
   @override
   Future<AttemptStart> start(String puzzleId) async {
@@ -105,6 +122,7 @@ class FakeAttemptRepository implements AttemptRepository {
       letterHints: w.letterHints,
       score: correct ? max(20, 100 - 10 * (tries - 1) - 20 * w.letterHints) : 0,
       answer: correct ? g : null,
+      hintLetters: w.hintLetters,
     );
     final r = _result(next, correct: correct, counted: true);
     a.words[clueId] = next;
@@ -113,16 +131,101 @@ class FakeAttemptRepository implements AttemptRepository {
     return r;
   }
 
+  /// 글자 힌트: 단어에서 아직 안 보이는 칸 중 맨 앞 칸. 맞힌 교차 단어로 채워진 칸과 이미 받은 힌트는 건너뛴다.
+  @override
+  Future<LetterHint> revealLetter({required int attemptId, required int clueId, required String requestId}) async {
+    final (a, w, answer) = await _forReveal(attemptId, clueId);
+    if (a.lastHint[clueId] case (final id, final h) when id == requestId) return h;
+    if (w.hintsLeft <= 0) throw AttemptFailure(AttemptError.noHintsLeft);
+    if (w.triesLeft <= 0) throw AttemptFailure(AttemptError.noTriesLeft);
+    final puzzle = await _puzzles.fetchPuzzle(a.puzzleId);
+    final clue = puzzle.clues.firstWhere((c) => c.id == clueId);
+    final shown = <(int, int)>{
+      for (final other in puzzle.clues)
+        if (other.id != clueId && (a.words[other.id]?.done ?? false)) ...other.cells,
+    };
+    final index = [for (var i = 0; i < clue.length; i++) i]
+        .where((i) => !w.hintLetters.containsKey(i) && !shown.contains(clue.cells[i]))
+        .firstOrNull;
+    if (index == null) throw AttemptFailure(AttemptError.nothingToReveal);
+    final h = LetterHint(index: index, letter: answer[index], letterHints: w.letterHints + 1);
+    a.words[clueId] = w.afterLetterHint(h);
+    a.lastHint[clueId] = (requestId, h);
+    return h;
+  }
+
+  @override
+  Future<String> revealWord({required int attemptId, required int clueId, required String requestId}) async {
+    final (a, w, answer) = await _forReveal(attemptId, clueId);
+    if (w.revealed) return answer;
+    a.words[clueId] = w.afterReveal(answer);
+    return answer;
+  }
+
+  /// 힌트·공개 공통 확인. 로컬 모드는 정답을 몰라서 쓸 수 없다.
+  Future<(_Attempt, WordProgress, String)> _forReveal(int attemptId, int clueId) async {
+    final a = _attempts[attemptId];
+    if (a == null || a.result != null) throw AttemptFailure(AttemptError.attemptEnded);
+    final w = a.words[clueId];
+    if (w == null) throw AttemptFailure(AttemptError.unknown);
+    final answer = (w.answer ?? answerOf?.call(a.puzzleId, clueId))?.toUpperCase();
+    if (answer == null) throw AttemptFailure(AttemptError.unavailable);
+    if (w.solved) throw AttemptFailure(AttemptError.nothingToReveal);
+    return (a, w, answer);
+  }
+
   @override
   Future<AttemptResult> finish(int attemptId) async {
     final a = _attempts[attemptId];
     if (a == null) throw AttemptFailure(AttemptError.attemptEnded);
-    return a.result ??= AttemptResult(
+    if (a.result case final r?) return r;
+    final puzzle = await _puzzles.fetchPuzzle(a.puzzleId);
+    final result = a.result ??= AttemptResult(
       score: a.words.values.fold(0, (sum, w) => sum + w.score),
       maxScore: a.words.length * 100,
       correct: a.words.values.where((w) => w.solved).length,
       total: a.words.length,
       durationSec: DateTime.now().difference(a.startedAt).inSeconds,
+      words: [
+        for (final c in puzzle.clues)
+          if (a.words[c.id] case final w?)
+            WordResult(
+              clueId: c.id,
+              no: c.no,
+              dir: c.dir.name,
+              word: w.answer ?? answerOf?.call(a.puzzleId, c.id),
+              length: c.length,
+              meaningKo: c.meaningKo,
+              solved: w.solved,
+              revealed: w.revealed,
+              tries: w.tries,
+              letterHints: w.letterHints,
+              score: w.score,
+            ),
+      ],
     );
+    a.finishedAt = _now();
+    _recordWrong(puzzle.clues, result);
+    return result;
+  }
+
+  void _recordWrong(List<Clue> clues, AttemptResult result) {
+    final now = _now();
+    for (final w in result.words.where((w) => w.toWrongNote)) {
+      final clue = clues.firstWhere((c) => c.id == w.clueId);
+      final key = w.word ?? '${clue.id}';
+      final prev = _wrong[key];
+      final word = w.word;
+      _wrong[key] = WrongWord(
+        wordId: prev?.wordId ?? _wrong.length + 1,
+        word: w.display,
+        meaningKo: clue.meaningKo,
+        definitionEn: clue.definitionEn,
+        example: word == null ? clue.exampleBlank : clue.exampleBlank?.replaceAll(RegExp(r'_{2,}'), word.toLowerCase()),
+        wrongCount: (prev?.wrongCount ?? 0) + 1,
+        box: 1,
+        nextReviewAt: now.add(const Duration(days: 1)),
+      );
+    }
   }
 }

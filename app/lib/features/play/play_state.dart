@@ -15,6 +15,7 @@ class PlayState {
     required this.hintKind,
     required this.progress,
     required this.locked,
+    this.hinted = const {},
   });
 
   /// 첫 가로 단어(없으면 첫 단어)의 첫 칸에서 시작한다.
@@ -46,8 +47,11 @@ class PlayState {
   /// 단서 id → 확인 횟수·점수·맞힘. 서버가 알려 준 값.
   final Map<int, WordProgress> progress;
 
-  /// 맞혔거나 정답을 공개한 단어의 칸. 교차하는 단어에서도 글자를 바꿀 수 없다 (기획서 4장).
+  /// 맞혔거나 정답을 공개한 단어의 칸과 글자 힌트로 받은 칸. 교차하는 단어에서도 글자를 바꿀 수 없다 (기획서 4장).
   final Set<(int, int)> locked;
+
+  /// 글자 힌트로 받은 칸 (라벤더). [locked]에도 들어 있다.
+  final Set<(int, int)> hinted;
 
   PlayState _copy({
     Map<(int, int), String>? letters,
@@ -57,6 +61,7 @@ class PlayState {
     HintKind? hintKind,
     Map<int, WordProgress>? progress,
     Set<(int, int)>? locked,
+    Set<(int, int)>? hinted,
   }) =>
       PlayState._(
         puzzle: puzzle,
@@ -67,6 +72,7 @@ class PlayState {
         hintKind: hintKind ?? this.hintKind,
         progress: progress ?? this.progress,
         locked: locked ?? this.locked,
+        hinted: hinted ?? this.hinted,
       );
 
   // ---------------------------------------------------------------------------
@@ -91,6 +97,11 @@ class PlayState {
   bool isWordFilled(Clue clue) => clue.cells.every(letters.containsKey);
 
   bool isLocked(int r, int c) => locked.contains((r, c));
+
+  bool isHinted(int r, int c) => hinted.contains((r, c));
+
+  /// 단어에 아직 보이지 않는(잠기지 않은) 칸이 있는지. 없으면 글자 힌트를 줄 칸이 없다.
+  bool hasHiddenCell(Clue clue) => clue.cells.any((c) => !locked.contains(c));
 
   WordProgress progressOf(Clue clue) => progress[clue.id] ?? WordProgress(clueId: clue.id);
 
@@ -134,10 +145,23 @@ class PlayState {
   PlayState toggleDirection() => puzzle.clueAt(row, col, dir.other) == null ? this : _copy(dir: dir.other);
 
   /// 서버가 알려 준 단어 상태를 반영한다. 맞힌 단어는 정답 글자를 채우고 칸을 잠근다.
+  /// 글자 힌트로 받은 글자도 채우고 잠근다 (라벤더).
   PlayState applyProgress(Iterable<WordProgress> words) {
     final nextProgress = {...progress, for (final w in words) w.clueId: w};
     final nextLetters = {...letters};
     final nextLocked = {...locked};
+    final nextHinted = {...hinted};
+    for (final clue in puzzle.clues) {
+      final w = nextProgress[clue.id];
+      if (w == null) continue;
+      for (final MapEntry(key: i, value: letter) in w.hintLetters.entries) {
+        if (i < 0 || i >= clue.length) continue;
+        final cell = clue.cells[i];
+        nextLetters[cell] = letter;
+        nextLocked.add(cell);
+        nextHinted.add(cell);
+      }
+    }
     for (final clue in puzzle.clues) {
       final w = nextProgress[clue.id];
       final answer = w?.answer?.toUpperCase();
@@ -148,8 +172,12 @@ class PlayState {
         nextLocked.add(cells[i]);
       }
     }
-    return _copy(letters: nextLetters, progress: nextProgress, locked: nextLocked);
+    return _copy(letters: nextLetters, progress: nextProgress, locked: nextLocked, hinted: nextHinted);
   }
+
+  PlayState applyLetterHint(Clue clue, LetterHint hint) => applyProgress([progressOf(clue).afterLetterHint(hint)]);
+
+  PlayState applyReveal(Clue clue, String word) => applyProgress([progressOf(clue).afterReveal(word)]);
 
   PlayState applyCheck(Clue clue, CheckResult result) => applyProgress([progressOf(clue).afterCheck(result)]);
 
