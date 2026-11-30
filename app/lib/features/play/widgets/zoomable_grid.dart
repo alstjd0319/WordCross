@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/theme.dart';
 import '../play_session.dart';
 import '../play_state.dart';
+import 'grid_spotlight.dart';
 import 'hint_bubble.dart';
 import 'puzzle_grid.dart';
 
@@ -105,6 +106,10 @@ class ZoomableGridState extends State<ZoomableGrid> with TickerProviderStateMixi
     final before = oldWidget.state, now = widget.state;
     final clue = now.currentClue;
     final clueChanged = before.currentClue != clue;
+    // 단어를 옮기거나 글자를 넣으면 스포트라이트를 다시 켠다 (빈 곳을 눌러 껐어도).
+    if (clueChanged || before.row != now.row || before.col != now.col || !identical(before.letters, now.letters)) {
+      _spotlight = true;
+    }
     if (clueChanged) {
       _bubbleOpen = true;
     } else if (clue != null && !before.progressOf(clue).done && now.progressOf(clue).done) {
@@ -129,10 +134,23 @@ class ZoomableGridState extends State<ZoomableGrid> with TickerProviderStateMixi
 
   /// 말풍선을 닫은 채 지금 칸을 누르면 방향은 그대로 두고 말풍선만 다시 띄운다.
   void _tapCell(int r, int c) {
-    if (widget.state.puzzle.isBlock(r, c)) return;
+    if (widget.state.puzzle.isBlock(r, c)) return _unfocus();
     final reopenOnly = !_bubbleOpen && widget.state.isCursor(r, c);
+    if (!_spotlight) setState(() => _spotlight = true);
     _openBubble();
     if (!reopenOnly) widget.onTapCell(r, c);
+  }
+
+  /// 스포트라이트(고른 단어만 밝게)가 켜져 있는지. 격자 밖 빈 곳이나 검은 칸을 누르면 끈다.
+  bool _spotlight = true;
+
+  /// 빈 곳을 누름: 스포트라이트와 힌트 말풍선을 끄고 격자 전체를 보여 준다. 칸을 누르면 다시 켜진다.
+  void _unfocus() {
+    if (!_spotlight && !_bubbleOpen) return;
+    setState(() {
+      _spotlight = false;
+      _bubbleOpen = false;
+    });
   }
 
   /// 지금 단어에서 화면에 보이는 부분. 확대해서 다른 곳으로 끌어가 보이지 않으면 null.
@@ -147,6 +165,15 @@ class ZoomableGridState extends State<ZoomableGrid> with TickerProviderStateMixi
     _shake.dispose();
     _controller.dispose();
     super.dispose();
+  }
+
+  /// 스포트라이트 구멍: 지금 단어 칸들 (격자 안 좌표). 단어가 없으면 null.
+  Rect? _spotlightHole() {
+    final clue = widget.state.currentClue;
+    if (clue == null || _cell <= 0) return null;
+    final (r0, c0) = clue.cells.first;
+    final (r1, c1) = clue.cells.last;
+    return Rect.fromLTRB(c0 * _cell, r0 * _cell, (c1 + 1) * _cell, (r1 + 1) * _cell);
   }
 
   /// 방금 틀린 단어의 칸 (효과가 도는 동안만).
@@ -246,15 +273,29 @@ class ZoomableGridState extends State<ZoomableGrid> with TickerProviderStateMixi
                       // 확대하지 않았을 때 끌어도 격자가 밀리지 않게 한다.
                       panEnabled: isZoomed,
                       onInteractionStart: (_) => _anim.stop(),
-                      child: Center(
-                        child: SizedBox(
-                          width: _cell * puzzle.cols,
-                          height: _cell * puzzle.rows,
-                          child: PuzzleGrid(
-                            state: widget.state,
-                            onTapCell: _tapCell,
-                            errorCells: _errorCells(),
-                            shake: _shake,
+                      // 격자 둘레 빈 곳을 누르면 스포트라이트를 끈다 (칸은 각자 눌림을 먼저 받는다).
+                      child: GestureDetector(
+                        key: const ValueKey('grid-blank'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _unfocus,
+                        child: Center(
+                          child: SizedBox(
+                            width: _cell * puzzle.cols,
+                            height: _cell * puzzle.rows,
+                            child: Stack(
+                              children: [
+                                PuzzleGrid(
+                                  state: widget.state,
+                                  onTapCell: _tapCell,
+                                  errorCells: _errorCells(),
+                                  shake: _shake,
+                                ),
+                                // 고른 단어만 밝게: 나머지 격자는 어둡게·살짝 흐리게 (격자와 같이 확대·이동한다)
+                                Positioned.fill(
+                                  child: GridSpotlight(hole: _spotlight ? _spotlightHole() : null, radius: _cell * 0.24),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),

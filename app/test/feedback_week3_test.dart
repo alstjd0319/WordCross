@@ -5,41 +5,85 @@ import 'package:wordcross/app/theme.dart';
 import 'package:wordcross/features/play/attempt.dart';
 import 'package:wordcross/features/play/fake_attempt_repository.dart';
 import 'package:wordcross/features/play/fake_puzzle_repository.dart';
+import 'package:wordcross/features/play/widgets/grid_spotlight.dart';
 import 'package:wordcross/features/play/widgets/puzzle_grid.dart';
 import 'package:wordcross/features/puzzles/puzzle_list_screen.dart';
 
 import 'check_submit_test.dart' show cell, cellColor, openPlay, tapCheck, type;
 import 'puzzle_list_test.dart' show openPuzzleTab;
 
-/// 칸 위에 덮인 그늘 색 (없으면 null).
-Color? shadeOf(WidgetTester tester, int r, int c) {
-  final boxes = tester.widgetList<DecoratedBox>(find.descendant(of: cell(r, c), matching: find.byType(DecoratedBox)));
-  for (final b in boxes) {
-    if (b.position == DecorationPosition.foreground && (b.decoration as BoxDecoration).color != null) {
-      return (b.decoration as BoxDecoration).color;
-    }
+/// 스포트라이트 구멍 (화면 좌표). 격자 안 좌표를 격자 왼쪽 위만큼 옮긴다.
+Rect holeOf(WidgetTester tester) {
+  final hole = tester.widget<GridSpotlight>(find.byType(GridSpotlight)).hole!;
+  return hole.shift(tester.getTopLeft(find.byType(PuzzleGrid)));
+}
+
+/// (r0, c0)부터 (r1, c1)까지 칸이 차지하는 사각형 (화면 좌표).
+Rect cellsRect(WidgetTester tester, (int, int) from, (int, int) to) =>
+    tester.getRect(cell(from.$1, from.$2)).expandToInclude(tester.getRect(cell(to.$1, to.$2)));
+
+void expectRect(Rect a, Rect b) {
+  for (final (x, y) in [(a.left, b.left), (a.top, b.top), (a.right, b.right), (a.bottom, b.bottom)]) {
+    expect(x, closeTo(y, 0.5));
   }
-  return null;
 }
 
 void main() {
-  group('고른 단어만 밝게', () {
-    testWidgets('1가로를 고르면 그 단어 칸만 밝고 나머지 칸과 검은 칸은 어둡다', (tester) async {
+  group('고른 단어만 밝게 (스포트라이트)', () {
+    testWidgets('1가로를 고르면 그 단어 자리만 구멍이 뚫리고, 칸마다 덮던 그늘은 없다', (tester) async {
       await openPlay(tester);
       // 1가로 BRANCH 는 0행 0~5열.
-      for (var c = 0; c < 6; c++) {
-        expect(shadeOf(tester, 0, c), isNull, reason: '0행 $c열');
-      }
-      expect(shadeOf(tester, 0, 7), PuzzleGrid.dimColor);
-      expect(shadeOf(tester, 2, 2), PuzzleGrid.dimColor);
-      expect(shadeOf(tester, 0, 6), PuzzleGrid.dimColor); // 검은 칸
+      expectRect(holeOf(tester), cellsRect(tester, (0, 0), (0, 5)));
       expect(cellColor(tester, 0, 0), V3Colors.butter);
+      final foreground = tester
+          .widgetList<DecoratedBox>(find.descendant(of: cell(2, 2), matching: find.byType(DecoratedBox)))
+          .where((b) => b.position == DecorationPosition.foreground);
+      expect(foreground, isEmpty);
+    });
 
-      // 다른 단어를 고르면 밝은 칸이 따라간다.
+    testWidgets('다른 단어를 고르면 구멍이 미끄러져 간다', (tester) async {
+      await openPlay(tester);
+      final before = holeOf(tester);
       await tester.tap(cell(0, 7));
       await tester.pump();
-      expect(shadeOf(tester, 0, 7), isNull);
-      expect(shadeOf(tester, 0, 0), PuzzleGrid.dimColor);
+      await tester.pump(GridSpotlight.duration ~/ 2);
+      final middle = tester.widget<GridSpotlight>(find.byType(GridSpotlight));
+      expect(middle.hole, isNotNull);
+      await tester.pumpAndSettle();
+      final after = holeOf(tester);
+      expect(after.left, greaterThan(before.left));
+      // 2가로 MALL 은 0행 7~10열.
+      expectRect(after, cellsRect(tester, (0, 7), (0, 10)));
+      // 어두운 막 위의 칸을 눌러도 그대로 골라진다 (막이 터치를 막지 않음).
+      expect(cellColor(tester, 0, 7), V3Colors.butter);
+    });
+
+    Rect? hole(WidgetTester tester) => tester.widget<GridSpotlight>(find.byType(GridSpotlight)).hole;
+
+    testWidgets('격자 둘레 빈 곳을 누르면 풀리고, 칸을 누르면 다시 켜진다', (tester) async {
+      await openPlay(tester);
+      expect(hole(tester), isNotNull);
+      final blank = tester.getRect(find.byKey(const ValueKey('grid-blank')));
+      final grid = tester.getRect(find.byType(PuzzleGrid));
+      // 격자 밖 빈 자리 (왼쪽이나 위쪽 여백)
+      final spot = grid.left - blank.left > 6 ? Offset(blank.left + 3, grid.center.dy) : Offset(grid.center.dx, blank.top + 3);
+      await tester.tapAt(spot);
+      await tester.pumpAndSettle();
+      expect(hole(tester), isNull);
+
+      await tester.tap(cell(0, 7));
+      await tester.pumpAndSettle();
+      expect(hole(tester), isNotNull);
+    });
+
+    testWidgets('검은 칸을 눌러도 풀리고, 글자를 치면 다시 켜진다', (tester) async {
+      await openPlay(tester);
+      await tester.tap(cell(0, 6)); // 검은 칸
+      await tester.pumpAndSettle();
+      expect(hole(tester), isNull);
+      await type(tester, 'B');
+      await tester.pumpAndSettle();
+      expect(hole(tester), isNotNull);
     });
   });
 
