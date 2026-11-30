@@ -6,6 +6,7 @@ import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../shared/widgets.dart';
 import '../auth/login_expired.dart';
+import '../play/attempt.dart';
 import '../play/play_providers.dart';
 import '../play/puzzle.dart';
 import '../play/puzzle_repository.dart';
@@ -29,7 +30,10 @@ class _PuzzleListScreenState extends ConsumerState<PuzzleListScreen> {
   /// 카드 모서리에 고개를 내미는 고양이. 카드마다 돌아가며 쓴다.
   static const _peekCats = ['peek_calico', 'peek_tux', 'peek_ginger', 'peek_siam', 'peek_tabby', 'peek_cream'];
 
-  Future<void> _refresh() => ref.refresh(puzzleListProvider.future).catchError((_) => <PuzzleSummary>[]);
+  Future<void> _refresh() {
+    ref.invalidate(puzzleProgressProvider);
+    return ref.refresh(puzzleListProvider.future).catchError((_) => <PuzzleSummary>[]);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -67,6 +71,8 @@ class _PuzzleListScreenState extends ConsumerState<PuzzleListScreen> {
 
   Widget _buildList(List<PuzzleSummary> all) {
     final shown = _filter == null ? all : all.where((p) => p.puzzleLevel == _filter).toList();
+    // 내 풀이 상태. 불러오지 못하면 표시 없이 목록만 보여 준다.
+    final progress = ref.watch(puzzleProgressProvider).value ?? const <String, PuzzleProgress>{};
     return RefreshIndicator(
       color: AppColors.primary,
       onRefresh: _refresh,
@@ -94,6 +100,7 @@ class _PuzzleListScreenState extends ConsumerState<PuzzleListScreen> {
               separatorBuilder: (_, _) => const SizedBox(height: 14),
               itemBuilder: (context, i) => PuzzleCard(
                 puzzle: shown[i],
+                progress: progress[shown[i].id] ?? PuzzleProgress.none,
                 cat: _peekCats[i % _peekCats.length],
                 onTap: () => context.push(Routes.puzzleDetailPath(shown[i].id)),
               ),
@@ -158,22 +165,31 @@ class _Chip extends StatelessWidget {
   }
 }
 
-/// 퍼즐 카드: 난이도 배지, 제목, 크기·단어 수·예상 시간, 오른쪽 화살표, 모서리의 고양이.
+/// 퍼즐 카드: 난이도 배지, 제목, 크기·단어 수·예상 시간, 내 풀이 상태, 오른쪽 화살표, 모서리의 고양이.
 class PuzzleCard extends StatelessWidget {
-  const PuzzleCard({super.key, required this.puzzle, required this.onTap, this.cat});
+  const PuzzleCard({super.key, required this.puzzle, required this.onTap, this.cat, this.progress = PuzzleProgress.none});
 
   final PuzzleSummary puzzle;
   final VoidCallback onTap;
   final String? cat;
+
+  /// 완료(최고 점수) · 푸는 중 · 시작 전 (교수님 3주차 피드백).
+  final PuzzleProgress progress;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final minutes = puzzle.estimatedMinutes;
     final details = [puzzle.sizeLabel, '단어 ${puzzle.wordCount}개', if (minutes != null) '약 $minutes분'].join(' · ');
+    final (status, statusColor) = switch (progress.status) {
+      PuzzleStatus.finished => ('완료', V3Colors.mint),
+      PuzzleStatus.inProgress => ('푸는 중', V3Colors.butter),
+      PuzzleStatus.notStarted => ('시작 전', V3Colors.paper),
+    };
+    final best = progress.bestScore;
     return Semantics(
       button: true,
-      label: '${puzzle.title}, $details',
+      label: '${puzzle.title}, $status${best == null ? '' : ', 최고 $best점'}, $details',
       excludeSemantics: true,
       child: Stack(
         clipBehavior: Clip.none,
@@ -198,9 +214,15 @@ class PuzzleCard extends StatelessWidget {
                             Text(puzzle.title, style: text.titleMedium),
                             const SizedBox(height: 2),
                             Text(details, style: text.bodySmall!.copyWith(color: context.wcColors.textMuted)),
+                            if (best != null) ...[
+                              const SizedBox(height: 2),
+                              Text('최고 $best점', style: text.bodySmall!.copyWith(color: V3Colors.cocoa)),
+                            ],
                           ],
                         ),
                       ),
+                      _StatusChip(key: ValueKey('status-${puzzle.id}'), label: status, color: statusColor),
+                      const SizedBox(width: 2),
                       const Icon(Icons.chevron_right, color: V3Colors.cocoa),
                     ],
                   ),
@@ -220,3 +242,24 @@ class PuzzleCard extends StatelessWidget {
   }
 }
 
+
+/// 풀이 상태 표시: 완료(민트) · 푸는 중(버터) · 시작 전(흰색).
+class _StatusChip extends StatelessWidget {
+  const _StatusChip({super.key, required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: color == V3Colors.paper ? V3Colors.cocoa.withValues(alpha: 0.35) : V3Colors.cocoa, width: 1.5),
+      ),
+      child: Text(label, style: V3Text.button.copyWith(fontSize: 12, color: color == V3Colors.paper ? V3Colors.cocoaMuted : V3Colors.cocoa)),
+    );
+  }
+}

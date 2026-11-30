@@ -56,6 +56,9 @@ class FlakyAttempts implements AttemptRepository {
   }
 
   @override
+  Future<Map<String, PuzzleProgress>> myProgress() => inner.myProgress();
+
+  @override
   Future<AttemptResult> finish(int attemptId) async {
     if (failFinish case final e?) {
       failFinish = null;
@@ -99,7 +102,10 @@ Finder cell(int r, int c) => find.byKey(PuzzleGrid.cellKey(r, c));
 Finder cellText(int r, int c, String text) => find.descendant(of: cell(r, c), matching: find.text(text));
 
 Color cellColor(WidgetTester tester, int r, int c) {
-  final box = tester.widget<DecoratedBox>(find.descendant(of: cell(r, c), matching: find.byType(DecoratedBox)).first);
+  // 칸 바탕(v3Box). 위에 덮는 그늘·틀림 테두리(foreground)는 건너뛴다.
+  final box = tester
+      .widgetList<DecoratedBox>(find.descendant(of: cell(r, c), matching: find.byType(DecoratedBox)))
+      .firstWhere((b) => b.position == DecorationPosition.background);
   return (box.decoration as BoxDecoration).color!;
 }
 
@@ -293,6 +299,8 @@ void main() {
     await tapCheck(tester);
 
     await tester.tap(find.byKey(const ValueKey('play-close')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('나가기'));
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox());
     await openPlay(tester, attempts: repo);

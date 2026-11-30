@@ -34,6 +34,8 @@ class PlaySession {
     this.notice,
     this.result,
     this.end,
+    this.wrongTick = 0,
+    this.wrongClueId,
   });
 
   final PlayState board;
@@ -49,6 +51,10 @@ class PlaySession {
   /// 제출이 끝나면 들어온다.
   final AttemptResult? result;
   final SessionEnd? end;
+
+  /// 확인해서 틀릴 때마다 1씩 오른다. 화면은 이 값이 바뀌면 [wrongClueId] 단어 칸을 빨갛게 흔든다.
+  final int wrongTick;
+  final int? wrongClueId;
 
   bool get busy => checking || submitting || result != null || end != null;
 
@@ -69,6 +75,7 @@ class PlaySession {
     PlayNotice? Function()? notice,
     AttemptResult? result,
     SessionEnd? end,
+    int? wrongClueId,
   }) =>
       PlaySession(
         board: board ?? this.board,
@@ -78,5 +85,7 @@ class PlaySession {
         notice: notice == null ? this.notice : notice(),
         result: result ?? this.result,
         end: end ?? this.end,
+        wrongTick: wrongClueId == null ? wrongTick : wrongTick + 1,
+        wrongClueId: wrongClueId ?? this.wrongClueId,
       );
 }
