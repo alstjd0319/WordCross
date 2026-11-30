@@ -8,6 +8,7 @@ import 'package:wordcross/features/play/attempt.dart';
 import 'package:wordcross/features/play/attempt_repository.dart';
 import 'package:wordcross/features/play/fake_attempt_repository.dart';
 import 'package:wordcross/features/play/fake_puzzle_repository.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:wordcross/features/play/supabase_attempt_repository.dart';
 
 import 'check_submit_test.dart'
@@ -48,6 +49,14 @@ void main() {
       expect(await repo.revealWord(attemptId: 7, clueId: 1, requestId: 'r2'), 'BRANCH');
       expect(calls.map((c) => c.$1), ['reveal_letter', 'reveal_word']);
       expect(calls.first.$2, {'p_attempt_id': 7, 'p_clue_id': 1, 'p_request_id': 'r1'});
+    });
+
+    test('서버에 아직 함수가 없으면 준비 중이라고 알려 준다', () async {
+      final repo = SupabaseAttemptRepository(
+        (_, _) async => throw const PostgrestException(message: 'Could not find the function', code: 'PGRST202'),
+      );
+      await expectLater(repo.revealLetter(attemptId: 1, clueId: 1, requestId: 'r'), failsWith(AttemptError.notReady));
+      await expectLater(repo.wrongWords(), failsWith(AttemptError.notReady));
     });
   });
 

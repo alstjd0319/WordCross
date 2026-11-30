@@ -1,7 +1,9 @@
 import 'dart:math';
 
+import '../wrong_notes/wrong_word.dart';
 import 'attempt.dart';
 import 'attempt_repository.dart';
+import 'puzzle.dart';
 import 'puzzle_repository.dart';
 import 'sample_puzzles.dart';
 
@@ -31,13 +33,22 @@ class _Attempt {
 /// Supabase 접속 정보가 없을 때(로컬 모드)와 테스트에서 쓰는 풀이 저장소.
 /// 서버 함수와 같은 규칙(5번 제한, 같은 오답, 요청 번호, 점수, 이어 풀기)을 메모리 안에서 따른다.
 class FakeAttemptRepository implements AttemptRepository {
-  FakeAttemptRepository(this._puzzles, {this.isCorrect = sampleIsCorrect, this.answerOf});
+  FakeAttemptRepository(this._puzzles, {this.isCorrect = sampleIsCorrect, this.answerOf, DateTime Function()? clock})
+      : _now = clock ?? DateTime.now;
 
   final PuzzleRepository _puzzles;
   final bool Function(String puzzleId, int clueId, String guess) isCorrect;
 
   /// 결과 화면에 보여 줄 못 푼 단어의 철자 (테스트용). 로컬 모드는 앱에 정답이 없어 비워 둔다.
   final String? Function(String puzzleId, int clueId)? answerOf;
+
+  final DateTime Function() _now;
+
+  /// 오답 노트 (단어 → 기록). 서버의 오답 자동 기록과 같은 규칙: 새로 틀리면 1번 상자, 다음 날 복습.
+  final _wrong = <String, WrongWord>{};
+
+  @override
+  Future<List<WrongWord>> wrongWords() async => _wrong.values.toList();
   final _attempts = <int, _Attempt>{};
 
   @override
@@ -155,7 +166,7 @@ class FakeAttemptRepository implements AttemptRepository {
     if (a == null) throw AttemptFailure(AttemptError.attemptEnded);
     if (a.result case final r?) return r;
     final puzzle = await _puzzles.fetchPuzzle(a.puzzleId);
-    return a.result ??= AttemptResult(
+    final result = a.result ??= AttemptResult(
       score: a.words.values.fold(0, (sum, w) => sum + w.score),
       maxScore: a.words.length * 100,
       correct: a.words.values.where((w) => w.solved).length,
@@ -179,5 +190,27 @@ class FakeAttemptRepository implements AttemptRepository {
             ),
       ],
     );
+    _recordWrong(puzzle.clues, result);
+    return result;
+  }
+
+  void _recordWrong(List<Clue> clues, AttemptResult result) {
+    final now = _now();
+    for (final w in result.words.where((w) => w.toWrongNote)) {
+      final clue = clues.firstWhere((c) => c.id == w.clueId);
+      final key = w.word ?? '${clue.id}';
+      final prev = _wrong[key];
+      final word = w.word;
+      _wrong[key] = WrongWord(
+        wordId: prev?.wordId ?? _wrong.length + 1,
+        word: w.display,
+        meaningKo: clue.meaningKo,
+        definitionEn: clue.definitionEn,
+        example: word == null ? clue.exampleBlank : clue.exampleBlank?.replaceAll(RegExp(r'_{2,}'), word.toLowerCase()),
+        wrongCount: (prev?.wrongCount ?? 0) + 1,
+        box: 1,
+        nextReviewAt: now.add(const Duration(days: 1)),
+      );
+    }
   }
 }

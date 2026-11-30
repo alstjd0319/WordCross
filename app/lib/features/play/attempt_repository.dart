@@ -1,3 +1,4 @@
+import '../wrong_notes/wrong_word.dart';
 import 'attempt.dart';
 import 'puzzle_repository.dart';
 
@@ -19,6 +20,9 @@ enum AttemptError {
 
   /// 정답을 모르는 로컬 모드에서 글자 힌트·정답 공개를 누름.
   unavailable('로컬 모드에서는 쓸 수 없어요.'),
+
+  /// 서버에 아직 그 함수가 없음 (글자 힌트·정답 공개·오답 노트 RPC가 만들어지기 전).
+  notReady('아직 서버에 준비되지 않은 기능이에요.'),
   unknown('요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.');
 
   const AttemptError(this.message);
@@ -56,4 +60,7 @@ abstract interface class AttemptRepository {
 
   /// 퍼즐을 끝낸다. 이미 끝낸 기록이면 같은 결과를 돌려준다.
   Future<AttemptResult> finish(int attemptId);
+
+  /// 내 오답 노트. 제출할 때 서버가 틀린·공개한·못 푼 단어를 쌓는다 (기획서 4장).
+  Future<List<WrongWord>> wrongWords();
 }

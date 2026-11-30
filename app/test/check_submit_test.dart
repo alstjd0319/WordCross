@@ -15,6 +15,7 @@ import 'package:wordcross/features/play/play_providers.dart';
 import 'package:wordcross/features/play/widgets/letter_keyboard.dart';
 import 'package:wordcross/features/play/widgets/puzzle_grid.dart';
 import 'package:wordcross/features/puzzles/puzzle_list_screen.dart';
+import 'package:wordcross/features/wrong_notes/wrong_word.dart';
 
 import 'fixtures/test_puzzles.dart';
 
@@ -55,6 +56,9 @@ class FlakyAttempts implements AttemptRepository {
   }
 
   AttemptError? failHint;
+
+  @override
+  Future<List<WrongWord>> wrongWords() => inner.wrongWords();
 
   @override
   Future<LetterHint> revealLetter({required int attemptId, required int clueId, required String requestId}) async {

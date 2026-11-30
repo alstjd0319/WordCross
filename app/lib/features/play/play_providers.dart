@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/auth_providers.dart';
+import '../wrong_notes/wrong_word.dart';
 import 'attempt.dart';
 import 'attempt_repository.dart';
 import 'play_session.dart';
@@ -32,6 +33,16 @@ final puzzleListProvider = FutureProvider<List<PuzzleSummary>>(
     final repository = ref.watch(puzzleRepositoryProvider);
     final userId = await ref.watch(currentUserProvider.selectAsync((u) => u?.id));
     return userId == null ? const [] : repository.listPuzzles();
+  },
+  retry: _retryUnlessPuzzleFailure,
+);
+
+/// 내 오답 노트. 오답 노트 탭에 머무는 동안 유지하고, 제출하거나 당겨서 새로고침하면 다시 받는다.
+final wrongWordsProvider = FutureProvider<List<WrongWord>>(
+  (ref) async {
+    final repository = ref.watch(attemptRepositoryProvider);
+    final userId = await ref.watch(currentUserProvider.selectAsync((u) => u?.id));
+    return userId == null ? const [] : repository.wrongWords();
   },
   retry: _retryUnlessPuzzleFailure,
 );
@@ -223,6 +234,7 @@ class PlayController extends Notifier<PlaySession> {
       final result = await ref.read(attemptRepositoryProvider).finish(attemptId);
       if (!ref.mounted || state.attemptId != attemptId) return;
       state = state.copyWith(submitting: false, result: result);
+      ref.invalidate(wrongWordsProvider);
     } on AttemptFailure catch (e) {
       if (!ref.mounted || state.attemptId != attemptId) return;
       state = state.copyWith(submitting: false);
@@ -243,7 +255,8 @@ class PlayController extends Notifier<PlaySession> {
             AttemptError.noTriesLeft ||
             AttemptError.noHintsLeft ||
             AttemptError.nothingToReveal ||
-            AttemptError.unavailable:
+            AttemptError.unavailable ||
+            AttemptError.notReady:
         state = state.copyWith(notice: () => PlayNotice(e.message, tone: NoticeTone.error));
     }
   }
