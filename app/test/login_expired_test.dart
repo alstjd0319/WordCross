@@ -100,6 +100,10 @@ Future<void> go(WidgetTester tester, String path) async {
   await tester.pumpAndSettle();
 }
 
+/// 홈이 목록을 먼저 받아 두므로, 로그인이 풀린 뒤 퍼즐 탭에서 목록을 새로 받게 한다.
+void expireListCache(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(MaterialApp))).invalidate(puzzleListProvider);
+
 void expectLoginScreen(Env env) {
   expect(find.text('십자말풀이로 익히는 토익 단어'), findsOneWidget);
   expect(find.text(loginExpiredMessage), findsOneWidget);
@@ -126,6 +130,7 @@ void main() {
   testWidgets('퍼즐 목록을 열 때 로그인이 풀려 있으면 로그인 화면으로 간다', (tester) async {
     final env = await pump(tester);
     env.puzzles.expired = true;
+    expireListCache(tester);
     await go(tester, Routes.puzzles);
     expectLoginScreen(env);
   });
@@ -133,6 +138,7 @@ void main() {
   testWidgets('다시 로그인하면 목록에 예전 오류가 남지 않는다', (tester) async {
     final env = await pump(tester);
     env.puzzles.expired = true;
+    expireListCache(tester);
     await go(tester, Routes.puzzles);
     expectLoginScreen(env);
 

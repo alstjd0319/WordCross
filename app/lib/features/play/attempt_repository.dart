@@ -64,6 +64,6 @@ abstract interface class AttemptRepository {
   /// 내 오답 노트. 제출할 때 서버가 틀린·공개한·못 푼 단어를 쌓는다 (기획서 4장).
   Future<List<WrongWord>> wrongWords();
 
-  /// 퍼즐 id → 내 풀이 상태 (푼 퍼즐, 푸는 중인 퍼즐). 없는 퍼즐은 아직 안 푼 퍼즐이다.
-  Future<Map<String, PuzzleProgress>> myProgress();
+  /// 내 풀이 기록 (`attempts` 표의 본인 행). 퍼즐 목록 상태, 홈의 최근 기록·연속 학습 일수에 쓴다.
+  Future<List<AttemptRecord>> myAttempts();
 }

@@ -30,7 +30,7 @@ Future<void> main() async {
     puzzles = SupabasePuzzleRepository(client);
     attempts = SupabaseAttemptRepository(
       (function, params) => client.rpc<Object?>(function, params: params),
-      rows: () => client.from('attempts').select('puzzle_id, status, started_at, score, total_count'),
+      rows: () => client.from('attempts').select('puzzle_id, status, started_at, finished_at, score, total_count'),
     );
   } else {
     auth = FakeAuthRepository();

@@ -56,10 +56,16 @@ final puzzleProvider = FutureProvider.autoDispose.family<PuzzleData, String>(
 /// 퍼즐 id → 내 풀이 상태 (퍼즐 목록의 완료·푸는 중 표시). 풀이를 시작하거나 제출하면 다시 받는다.
 /// 불러오지 못하면 목록은 표시 없이 그대로 보인다.
 final puzzleProgressProvider = FutureProvider<Map<String, PuzzleProgress>>(
+  (ref) async => PuzzleProgress.fromRecords(await ref.watch(myAttemptsProvider.future)),
+  retry: _retryUnlessPuzzleFailure,
+);
+
+/// 내 풀이 기록. 퍼즐 목록 상태와 홈(최근 기록·연속 학습 일수)이 같이 쓴다. 풀이를 시작하거나 제출하면 다시 받는다.
+final myAttemptsProvider = FutureProvider<List<AttemptRecord>>(
   (ref) async {
     final repository = ref.watch(attemptRepositoryProvider);
     final userId = await ref.watch(currentUserProvider.selectAsync((u) => u?.id));
-    return userId == null ? const {} : repository.myProgress();
+    return userId == null ? const [] : repository.myAttempts();
   },
   retry: _retryUnlessPuzzleFailure,
 );
@@ -68,7 +74,7 @@ final puzzleProgressProvider = FutureProvider<Map<String, PuzzleProgress>>(
 final attemptProvider = FutureProvider.autoDispose.family<AttemptStart, String>(
   (ref, puzzleId) async {
     final start = await ref.watch(attemptRepositoryProvider).start(puzzleId);
-    if (!start.resumed) ref.invalidate(puzzleProgressProvider);
+    if (!start.resumed) ref.invalidate(myAttemptsProvider);
     return start;
   },
   retry: _retryUnlessPuzzleFailure,
@@ -256,7 +262,7 @@ class PlayController extends Notifier<PlaySession> {
       if (!ref.mounted || state.attemptId != attemptId) return;
       state = state.copyWith(submitting: false, result: result);
       ref.invalidate(wrongWordsProvider);
-      ref.invalidate(puzzleProgressProvider);
+      ref.invalidate(myAttemptsProvider);
     } on AttemptFailure catch (e) {
       if (!ref.mounted || state.attemptId != attemptId) return;
       state = state.copyWith(submitting: false);

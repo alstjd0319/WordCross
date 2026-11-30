@@ -78,9 +78,9 @@ class SupabaseAttemptRepository implements AttemptRepository {
 
   /// `attempts` 표는 본인 행만 읽을 수 있다 (RLS).
   @override
-  Future<Map<String, PuzzleProgress>> myProgress() async {
+  Future<List<AttemptRecord>> myAttempts() async {
     final query = rows;
-    if (query == null) return const {};
+    if (query == null) return const [];
     final List<Map<String, dynamic>> found;
     try {
       found = await query().timeout(timeout);
@@ -89,7 +89,7 @@ class SupabaseAttemptRepository implements AttemptRepository {
     } catch (_) {
       throw AttemptFailure(AttemptError.network);
     }
-    return PuzzleProgress.fromRows(found);
+    return [for (final r in found) if (r['puzzle_id'] != null) AttemptRecord.fromRow(r)];
   }
 
   Future<T> _call<T>(String function, Map<String, dynamic> params, T Function(Map<String, dynamic>) parse) async {

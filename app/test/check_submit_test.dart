@@ -77,7 +77,7 @@ class FlakyAttempts implements AttemptRepository {
       inner.revealWord(attemptId: attemptId, clueId: clueId, requestId: requestId);
 
   @override
-  Future<Map<String, PuzzleProgress>> myProgress() => inner.myProgress();
+  Future<List<AttemptRecord>> myAttempts() => inner.myAttempts();
 
   @override
   Future<AttemptResult> finish(int attemptId) async {

@@ -10,6 +10,7 @@ import '../features/auth/signup_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/my_page/my_page_screen.dart';
 import '../features/play/play_screen.dart';
+import '../features/play/puzzle.dart';
 import '../features/play/result_screen.dart';
 import '../features/puzzles/puzzle_detail_screen.dart';
 import '../features/puzzles/puzzle_list_screen.dart';
@@ -21,6 +22,9 @@ abstract final class Routes {
   static const signup = '/signup';
   static const home = '/home';
   static const puzzles = '/puzzles';
+
+  /// 난이도로 거른 퍼즐 목록.
+  static String puzzlesOf(String level) => '$puzzles?level=$level';
   static const wrongNotes = '/wrong-notes';
   static const myPage = '/my';
 
@@ -99,7 +103,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(routes: [
             GoRoute(
               path: Routes.puzzles,
-              builder: (context, state) => const PuzzleListScreen(),
+              // ?level=beginner 처럼 오면 그 난이도로 거른 채 연다 (홈의 난이도별 시작).
+              builder: (context, state) => PuzzleListScreen(level: PuzzleLevel.parse(state.uri.queryParameters['level'] ?? '')),
               routes: [
                 // 퍼즐 상세 (/puzzles/:puzzleId). 화면 흐름도에서 "메뉴 숨김"이라 root navigator에 올린다.
                 GoRoute(

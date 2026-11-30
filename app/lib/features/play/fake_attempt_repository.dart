@@ -24,6 +24,7 @@ class _Attempt {
   final Map<int, int> lengths;
   final Map<int, WordProgress> words;
   final startedAt = DateTime.now();
+  DateTime? finishedAt;
   final lastGuess = <int, String>{};
   final lastRequest = <int, (String, CheckResult)>{};
   final lastHint = <int, (String, LetterHint)>{};
@@ -52,16 +53,17 @@ class FakeAttemptRepository implements AttemptRepository {
   final _attempts = <int, _Attempt>{};
 
   @override
-  Future<Map<String, PuzzleProgress>> myProgress() async => PuzzleProgress.fromRows([
+  Future<List<AttemptRecord>> myAttempts() async => [
         for (final a in _attempts.values)
-          {
-            'puzzle_id': a.puzzleId,
-            'status': a.result == null ? 'in_progress' : 'finished',
-            'started_at': a.startedAt.toIso8601String(),
-            'score': a.result?.score ?? 0,
-            'total_count': a.words.length,
-          },
-      ]);
+          AttemptRecord(
+            puzzleId: a.puzzleId,
+            status: a.result == null ? 'in_progress' : 'finished',
+            startedAt: a.startedAt,
+            finishedAt: a.finishedAt,
+            score: a.result?.score ?? 0,
+            totalCount: a.words.length,
+          ),
+      ];
 
   @override
   Future<AttemptStart> start(String puzzleId) async {
@@ -202,6 +204,7 @@ class FakeAttemptRepository implements AttemptRepository {
             ),
       ],
     );
+    a.finishedAt = _now();
     _recordWrong(puzzle.clues, result);
     return result;
   }

@@ -300,6 +300,40 @@ String newRequestId([Random? random]) {
   return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
 }
 
+/// `attempts` 표의 내 행 하나 (퍼즐 목록 상태·홈 최근 기록·연속 학습 일수에 씀).
+class AttemptRecord {
+  const AttemptRecord({
+    required this.puzzleId,
+    required this.status,
+    required this.startedAt,
+    this.finishedAt,
+    this.score = 0,
+    this.totalCount = 0,
+  });
+
+  /// 행: puzzle_id, status, started_at, finished_at, score, total_count
+  factory AttemptRecord.fromRow(Map<String, dynamic> r) => AttemptRecord(
+        puzzleId: r['puzzle_id'] as String,
+        status: r['status'] as String? ?? 'in_progress',
+        startedAt: DateTime.tryParse(r['started_at'] as String? ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0),
+        finishedAt: DateTime.tryParse(r['finished_at'] as String? ?? ''),
+        score: _int(r['score']),
+        totalCount: _int(r['total_count']),
+      );
+
+  final String puzzleId;
+
+  /// in_progress / finished / abandoned
+  final String status;
+  final DateTime startedAt;
+  final DateTime? finishedAt;
+  final int score;
+  final int totalCount;
+
+  bool get finished => status == 'finished';
+  int get maxScore => totalCount * 100;
+}
+
 /// 퍼즐 목록에 보여 줄 내 풀이 상태 (교수님 3주차 피드백).
 enum PuzzleStatus { notStarted, inProgress, finished }
 
@@ -315,21 +349,21 @@ class PuzzleProgress {
 
   /// `attempts` 표의 내 행들(puzzle_id, status, started_at, score, total_count)을 퍼즐별로 묶는다.
   /// 진행 중이어도 시작한 지 24시간이 지났으면 서버가 포기로 정리할 기록이라 세지 않는다.
-  static Map<String, PuzzleProgress> fromRows(List<Map<String, dynamic>> rows, {DateTime? now}) {
+  static Map<String, PuzzleProgress> fromRows(List<Map<String, dynamic>> rows, {DateTime? now}) =>
+      fromRecords([for (final r in rows) if (r['puzzle_id'] != null) AttemptRecord.fromRow(r)], now: now);
+
+  static Map<String, PuzzleProgress> fromRecords(Iterable<AttemptRecord> records, {DateTime? now}) {
     final at = now ?? DateTime.now();
     final best = <String, (int, int)>{};
     final inProgress = <String>{};
-    for (final r in rows) {
-      final id = r['puzzle_id'] as String?;
-      if (id == null) continue;
-      switch (r['status']) {
+    for (final r in records) {
+      final id = r.puzzleId;
+      switch (r.status) {
         case 'finished':
-          final score = _int(r['score']), max = _int(r['total_count']) * 100;
           final prev = best[id];
-          if (prev == null || score > prev.$1) best[id] = (score, max);
+          if (prev == null || r.score > prev.$1) best[id] = (r.score, r.maxScore);
         case 'in_progress':
-          final started = DateTime.tryParse(r['started_at'] as String? ?? '');
-          if (started == null || at.difference(started) < const Duration(hours: 24)) inProgress.add(id);
+          if (at.difference(r.startedAt) < const Duration(hours: 24)) inProgress.add(id);
       }
     }
     return {
