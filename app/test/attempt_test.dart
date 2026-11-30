@@ -105,6 +105,11 @@ void main() {
       await check('attempt_closed', 'P0001', AttemptError.attemptEnded);
       await check('invalid_guess', 'P0001', AttemptError.invalidGuess);
       await check('no_tries_left', 'P0001', AttemptError.noTriesLeft);
+      // 글자 힌트: 서버(reveal_letter)가 보내는 이름
+      await check('hint_limit', 'P0001', AttemptError.noHintsLeft);
+      await check('no_hidden_letters', 'P0001', AttemptError.nothingToReveal);
+      await check('word_done', 'P0001', AttemptError.nothingToReveal);
+      await check('letter_known', 'P0001', AttemptError.nothingToReveal);
       await check('clue_not_in_puzzle', 'P0001', AttemptError.unknown);
     });
 

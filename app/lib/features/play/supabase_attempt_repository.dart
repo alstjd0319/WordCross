@@ -117,8 +117,9 @@ class SupabaseAttemptRepository implements AttemptRepository {
       'attempt_not_found' || 'attempt_closed' => AttemptError.attemptEnded,
       'invalid_guess' => AttemptError.invalidGuess,
       'no_tries_left' => AttemptError.noTriesLeft,
-      'no_hints_left' => AttemptError.noHintsLeft,
-      'nothing_to_reveal' => AttemptError.nothingToReveal,
+      // 글자 힌트 (reveal_letter, supabase/README.md). 서버 이름은 hint_limit·no_hidden_letters·word_done.
+      'hint_limit' || 'no_hints_left' => AttemptError.noHintsLeft,
+      'no_hidden_letters' || 'word_done' || 'letter_known' || 'nothing_to_reveal' => AttemptError.nothingToReveal,
       _ => AttemptError.unknown,
     };
   }
