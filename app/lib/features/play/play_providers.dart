@@ -121,11 +121,17 @@ class PlayController extends Notifier<PlaySession> {
 
   /// 격자가 실제로 바뀌면 안내를 지운다.
   void _board(PlayState next) {
-    if (identical(next, state.board)) return;
-    state = state.copyWith(board: next, notice: () => null);
+    final now = state.board;
+    if (identical(next, now)) return;
+    // 같은 자리를 고르거나 선택만 풀었으면 안내는 그대로 둔다.
+    final onlySelection = next.row == now.row && next.col == now.col && next.dir == now.dir && identical(next.letters, now.letters);
+    state = state.copyWith(board: next, notice: onlySelection ? null : () => null);
   }
 
   void tapCell(int row, int col) => _board(state.board.tapCell(row, col));
+
+  /// 선택 해제 (격자 주변 빈 곳·검은 칸).
+  void deselect() => _board(state.board.deselect());
   void typeLetter(String letter) => _board(state.board.typeLetter(letter));
   void backspace() => _board(state.board.backspace());
   void toggleDirection() => _board(state.board.toggleDirection());

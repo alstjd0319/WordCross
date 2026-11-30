@@ -34,6 +34,7 @@ class ZoomableGrid extends StatefulWidget {
     this.onRetry,
     this.wrongTick = 0,
     this.wrongClueId,
+    this.onDeselect,
   });
 
   final PlayState state;
@@ -49,6 +50,9 @@ class ZoomableGrid extends StatefulWidget {
   /// 틀릴 때마다 오르는 값과 틀린 단어. 값이 바뀌면 그 단어 칸을 빨갛게 흔들고 휴대폰을 짧게 진동한다.
   final int wrongTick;
   final int? wrongClueId;
+
+  /// 격자 주변 빈 곳이나 검은 칸을 누름: 단어 선택 해제 (docs/changes/word-selection.md).
+  final VoidCallback? onDeselect;
 
   static const zoomButtonKey = ValueKey('grid-zoom');
 
@@ -106,12 +110,9 @@ class ZoomableGridState extends State<ZoomableGrid> with TickerProviderStateMixi
     final before = oldWidget.state, now = widget.state;
     final clue = now.currentClue;
     final clueChanged = before.currentClue != clue;
-    // 단어를 옮기거나 글자를 넣으면 스포트라이트를 다시 켠다 (빈 곳을 눌러 껐어도).
-    if (clueChanged || before.row != now.row || before.col != now.col || !identical(before.letters, now.letters)) {
-      _spotlight = true;
-    }
     if (clueChanged) {
-      _bubbleOpen = true;
+      // 단어를 고르면 말풍선을 띄우고, 선택이 풀리면 닫는다.
+      _bubbleOpen = clue != null;
     } else if (clue != null && !before.progressOf(clue).done && now.progressOf(clue).done) {
       // 지금 단어를 맞혔으면 힌트는 더 필요 없다. 격자를 가리지 않게 닫는다.
       _bubbleOpen = false;
@@ -136,21 +137,15 @@ class ZoomableGridState extends State<ZoomableGrid> with TickerProviderStateMixi
   void _tapCell(int r, int c) {
     if (widget.state.puzzle.isBlock(r, c)) return _unfocus();
     final reopenOnly = !_bubbleOpen && widget.state.isCursor(r, c);
-    if (!_spotlight) setState(() => _spotlight = true);
     _openBubble();
     if (!reopenOnly) widget.onTapCell(r, c);
   }
 
-  /// 스포트라이트(고른 단어만 밝게)가 켜져 있는지. 격자 밖 빈 곳이나 검은 칸을 누르면 끈다.
-  bool _spotlight = true;
-
-  /// 빈 곳을 누름: 스포트라이트와 힌트 말풍선을 끄고 격자 전체를 보여 준다. 칸을 누르면 다시 켜진다.
+  /// 빈 곳·검은 칸을 누름: 단어 선택을 풀어 스포트라이트와 말풍선을 끄고 격자 전체를 보여 준다.
+  /// 칸을 누르거나 글자를 치면 다시 골라진다.
   void _unfocus() {
-    if (!_spotlight && !_bubbleOpen) return;
-    setState(() {
-      _spotlight = false;
-      _bubbleOpen = false;
-    });
+    if (widget.state.currentClue == null) return;
+    widget.onDeselect?.call();
   }
 
   /// 지금 단어에서 화면에 보이는 부분. 확대해서 다른 곳으로 끌어가 보이지 않으면 null.
@@ -292,7 +287,7 @@ class ZoomableGridState extends State<ZoomableGrid> with TickerProviderStateMixi
                                 ),
                                 // 고른 단어만 밝게: 나머지 격자는 어둡게·살짝 흐리게 (격자와 같이 확대·이동한다)
                                 Positioned.fill(
-                                  child: GridSpotlight(hole: _spotlight ? _spotlightHole() : null, radius: _cell * 0.24),
+                                  child: GridSpotlight(hole: _spotlightHole(), radius: _cell * 0.24),
                                 ),
                               ],
                             ),

@@ -16,9 +16,11 @@ class PlayState {
     required this.progress,
     required this.locked,
     this.hinted = const {},
+    this.selected = false,
   });
 
-  /// 첫 가로 단어(없으면 첫 단어)의 첫 칸에서 시작한다.
+  /// 선택 없이 시작한다. 기억해 두는 자리는 첫 가로 단어(없으면 첫 단어)의 첫 칸
+  /// (선택 없이 글자를 치면 이 단어가 골라진다. docs/changes/word-selection.md).
   factory PlayState.start(PuzzleData puzzle) {
     final first = puzzle.clues.isEmpty ? null : puzzle.clues.first;
     return PlayState._(
@@ -53,6 +55,10 @@ class PlayState {
   /// 글자 힌트로 받은 칸 (라벤더). [locked]에도 들어 있다.
   final Set<(int, int)> hinted;
 
+  /// 단어를 고른 상태인지. false 면 [currentClue]가 없고 모든 칸이 흰 배경이다.
+  /// [row]·[col]·[dir]는 그대로 남아 "마지막으로 골랐던 단어"가 된다.
+  final bool selected;
+
   PlayState _copy({
     Map<(int, int), String>? letters,
     int? row,
@@ -62,6 +68,7 @@ class PlayState {
     Map<int, WordProgress>? progress,
     Set<(int, int)>? locked,
     Set<(int, int)>? hinted,
+    bool? selected,
   }) =>
       PlayState._(
         puzzle: puzzle,
@@ -73,18 +80,31 @@ class PlayState {
         progress: progress ?? this.progress,
         locked: locked ?? this.locked,
         hinted: hinted ?? this.hinted,
+        selected: selected ?? this.selected,
       );
+
+  /// 선택한 상태 (마지막 자리 그대로).
+  PlayState get _selected => selected ? this : _copy(selected: true);
+
+  /// 마지막으로 골랐던 단어를 다시 고른다 (처음이면 1가로).
+  PlayState select() => _selected;
+
+  /// 선택 해제: 격자 주변 빈 곳이나 검은 칸을 누름. 자리는 기억해 둔다.
+  PlayState deselect() => selected ? _copy(selected: false) : this;
 
   // ---------------------------------------------------------------------------
   // 읽기
   // ---------------------------------------------------------------------------
 
-  /// 지금 고른 단어.
-  Clue? get currentClue => puzzle.clueAt(row, col, dir) ?? puzzle.clueAt(row, col, dir.other);
+  /// 지금 고른 단어. 선택이 없으면 null.
+  Clue? get currentClue => selected ? _rememberedClue : null;
+
+  /// 마지막으로 골랐던 단어 (선택 여부와 상관없이).
+  Clue? get _rememberedClue => puzzle.clueAt(row, col, dir) ?? puzzle.clueAt(row, col, dir.other);
 
   String? letterAt(int r, int c) => letters[(r, c)];
 
-  bool isCursor(int r, int c) => r == row && c == col;
+  bool isCursor(int r, int c) => selected && r == row && c == col;
 
   bool inCurrentWord(int r, int c) {
     final clue = currentClue;
@@ -138,7 +158,7 @@ class PlayState {
     if (puzzle.isBlock(r, c) || r < 0 || c < 0 || r >= puzzle.rows || c >= puzzle.cols) return this;
     if (isCursor(r, c)) return toggleDirection();
     final keep = puzzle.clueAt(r, c, dir) != null;
-    return _copy(row: r, col: c, dir: keep ? dir : dir.other);
+    return _copy(row: r, col: c, dir: keep ? dir : dir.other, selected: true);
   }
 
   /// 지금 칸이 양쪽 단어에 모두 속할 때만 방향을 바꾼다.
@@ -189,6 +209,8 @@ class PlayState {
   PlayState typeLetter(String letter) {
     final ch = letter.toUpperCase();
     if (ch.length != 1 || ch.codeUnitAt(0) < 0x41 || ch.codeUnitAt(0) > 0x5A) return this;
+    // 선택 없이 치면 마지막으로 골랐던 단어(처음이면 1가로)를 다시 골라 넣는다.
+    if (!selected) return _selected.typeLetter(ch);
     final clue = currentClue;
     if (clue == null) return this;
     final cells = clue.cells;
@@ -209,6 +231,7 @@ class PlayState {
 
   /// 지금 칸에 글자가 있으면 지우고, 비어 있으면 앞 칸으로 가서 지운다. 잠긴 칸은 건너뛴다.
   PlayState backspace() {
+    if (!selected) return _selected.backspace();
     if (letters.containsKey((row, col)) && !isLocked(row, col)) return _copy(letters: {...letters}..remove((row, col)));
     final clue = currentClue;
     if (clue == null) return this;
@@ -223,8 +246,10 @@ class PlayState {
   /// 다음(또는 이전) 단어로. 가로 단어 다음에는 세로 단어가 이어지고, 끝에서는 처음으로 돌아간다.
   PlayState nextClue({bool backward = false}) {
     final clues = puzzle.clues;
-    final clue = currentClue;
+    final clue = _rememberedClue;
     if (clues.isEmpty) return this;
+    // 선택이 없으면 마지막으로 골랐던 단어를 다시 고른다.
+    if (!selected && clue != null) return _jumpTo(clue);
     final i = clue == null ? -1 : clues.indexOf(clue);
     final step = backward ? -1 : 1;
     final target = clues[(i + step + clues.length) % clues.length];
@@ -239,11 +264,12 @@ class PlayState {
       (cell) => !letters.containsKey(cell),
       orElse: () => clue.cells.firstWhere((cell) => !locked.contains(cell), orElse: () => clue.cells.first),
     );
-    return _copy(row: r, col: c, dir: clue.dir);
+    return _copy(row: r, col: c, dir: clue.dir, selected: true);
   }
 
   /// 화살표 키. 다른 축의 화살표를 누르면 먼저 그 방향으로 바꾸고, 같은 축이면 검은 칸을 건너뛰어 한 칸 간다.
   PlayState moveCursor(int dRow, int dCol) {
+    if (!selected) return _selected;
     final axis = dRow == 0 ? Direction.across : Direction.down;
     if (axis != dir && puzzle.clueAt(row, col, axis) != null) return _copy(dir: axis);
     var r = row + dRow;
