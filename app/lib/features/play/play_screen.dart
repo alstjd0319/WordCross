@@ -73,6 +73,28 @@ String? letterFromKeyEvent(KeyEvent event) {
 
 void _close(BuildContext context) => context.canPop() ? context.pop() : context.go(Routes.puzzles);
 
+/// 풀다가 나갈 때 한 번 묻는다 (교수님 3주차 피드백). 아직 아무 글자도 없거나, 이미 끝난 풀이면 바로 나간다.
+Future<void> _confirmLeave(BuildContext context, PlaySession session) async {
+  final board = session.board;
+  final typed = board.letters.keys.where((cell) => !board.locked.contains(cell)).length;
+  final finished = session.result != null || session.end != null;
+  if (finished || board.letters.isEmpty) {
+    _close(context);
+    return;
+  }
+  final leave = await showV3Dialog<bool>(
+    context,
+    title: '그만 풀까요?',
+    message: typed > 0
+        ? '맞힌 단어는 저장돼서 다음에 이어 풀 수 있어요.\n확인하지 않고 입력하던 글자는 사라져요.'
+        : '맞힌 단어는 저장돼서 다음에 이어 풀 수 있어요.',
+    cancelLabel: '계속 풀기',
+    confirmLabel: '나가기',
+    confirmValue: true,
+  );
+  if (leave == true && context.mounted) _close(context);
+}
+
 class _PlayView extends ConsumerWidget {
   const _PlayView({required this.puzzleId});
 
@@ -88,40 +110,49 @@ class _PlayView extends ConsumerWidget {
       if (prev?.end == null && next.end != null) _onEnd(context, ref, next.end!);
     });
 
-    return Focus(
-      autofocus: true,
-      onKeyEvent: (node, event) => _onKey(event, play),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _Header(
-              session: session,
-              onClose: () => _close(context),
-              onSubmit: session.canSubmit ? () => _submit(context, state, play) : null,
-            ),
-            const SizedBox(height: 10),
-            _Progress(value: state.puzzle.clues.isEmpty ? 0 : state.doneWordCount / state.puzzle.clues.length),
-            const SizedBox(height: 10),
-            // 격자 + 힌트 말풍선 + 아래 줄(이전·다음 단어, 안내, 확대).
-            // 확대하면 고른 단어가 화면 가운데로 따라온다. 확인 결과 같은 안내는 아래 줄의 안내 문구 자리에 보인다.
-            Expanded(
-              child: ZoomableGrid(
-                state: state,
-                onTapCell: play.tapCell,
-                onCycleHint: play.cycleHint,
-                onPrevious: play.previousClue,
-                onNext: play.nextClue,
-                notice: session.notice,
-                onRetry: play.retry,
+    return PopScope(
+      // 안드로이드 뒤로 가기도 닫기 버튼처럼 먼저 묻는다.
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmLeave(context, ref.read(playProvider(puzzleId)));
+      },
+      child: Focus(
+        autofocus: true,
+        onKeyEvent: (node, event) => _onKey(event, play),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Header(
+                session: session,
+                onClose: () => _confirmLeave(context, session),
+                onSubmit: session.canSubmit ? () => _submit(context, state, play) : null,
               ),
-            ),
-            const SizedBox(height: 10),
-            _ActionRow(checking: session.checking, onCheck: session.canCheck ? play.checkWord : null),
-            const SizedBox(height: 14),
-            LetterKeyboard(onLetter: play.typeLetter, onBackspace: play.backspace),
-          ],
+              const SizedBox(height: 10),
+              _Progress(value: state.puzzle.clues.isEmpty ? 0 : state.doneWordCount / state.puzzle.clues.length),
+              const SizedBox(height: 10),
+              // 격자 + 힌트 말풍선 + 아래 줄(이전·다음 단어, 안내, 확대).
+              // 확대하면 고른 단어가 화면 가운데로 따라온다. 확인 결과 같은 안내는 아래 줄의 안내 문구 자리에 보인다.
+              Expanded(
+                child: ZoomableGrid(
+                  state: state,
+                  onTapCell: play.tapCell,
+                  onCycleHint: play.cycleHint,
+                  onPrevious: play.previousClue,
+                  onNext: play.nextClue,
+                  notice: session.notice,
+                  onRetry: play.retry,
+                  wrongTick: session.wrongTick,
+                  wrongClueId: session.wrongClueId,
+                ),
+              ),
+              const SizedBox(height: 10),
+              _ActionRow(checking: session.checking, onCheck: session.canCheck ? play.checkWord : null),
+              const SizedBox(height: 14),
+              LetterKeyboard(onLetter: play.typeLetter, onBackspace: play.backspace),
+            ],
+          ),
         ),
       ),
     );

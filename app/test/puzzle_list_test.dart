@@ -6,6 +6,7 @@ import 'package:wordcross/app/main_shell.dart';
 import 'package:wordcross/app/router.dart';
 import 'package:wordcross/features/auth/auth_providers.dart';
 import 'package:wordcross/features/auth/fake_auth_repository.dart';
+import 'package:wordcross/features/play/attempt_repository.dart';
 import 'package:wordcross/features/play/fake_attempt_repository.dart';
 import 'package:wordcross/features/play/fake_puzzle_repository.dart';
 import 'package:wordcross/features/play/play_providers.dart';
@@ -15,7 +16,7 @@ import 'package:wordcross/features/puzzles/grid_preview.dart';
 import 'package:wordcross/features/puzzles/puzzle_list_screen.dart';
 
 /// 로그인한 상태로 퍼즐 탭을 연다.
-Future<void> openPuzzleTab(WidgetTester tester, PuzzleRepository puzzles) async {
+Future<void> openPuzzleTab(WidgetTester tester, PuzzleRepository puzzles, {AttemptRepository? attempts}) async {
   final auth = FakeAuthRepository();
   addTearDown(auth.dispose);
   await auth.signUp(email: 'user@example.com', password: 'password1', nickname: '태웅');
@@ -24,7 +25,7 @@ Future<void> openPuzzleTab(WidgetTester tester, PuzzleRepository puzzles) async 
       overrides: [
         authRepositoryProvider.overrideWithValue(auth),
         puzzleRepositoryProvider.overrideWithValue(puzzles),
-        attemptRepositoryProvider.overrideWithValue(FakeAttemptRepository(puzzles)),
+        attemptRepositoryProvider.overrideWithValue(attempts ?? FakeAttemptRepository(puzzles)),
       ],
       child: const WordCrossApp(),
     ),

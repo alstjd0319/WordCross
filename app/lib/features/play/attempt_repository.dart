@@ -42,4 +42,7 @@ abstract interface class AttemptRepository {
 
   /// 퍼즐을 끝낸다. 이미 끝낸 기록이면 같은 결과를 돌려준다.
   Future<AttemptResult> finish(int attemptId);
+
+  /// 퍼즐 id → 내 풀이 상태 (푼 퍼즐, 푸는 중인 퍼즐). 없는 퍼즐은 아직 안 푼 퍼즐이다.
+  Future<Map<String, PuzzleProgress>> myProgress();
 }
