@@ -16,6 +16,7 @@ class WordProgress {
     this.letterHints = 0,
     this.score = 0,
     this.answer,
+    this.hintLetters = const {},
   });
 
   factory WordProgress.fromJson(Map<String, dynamic> j) => WordProgress(
@@ -27,10 +28,17 @@ class WordProgress {
         letterHints: _int(j['letter_hints']),
         score: _int(j['score']),
         answer: j['answer'] as String?,
+        hintLetters: {
+          for (final h in (j['hint_letters'] as List? ?? const []).cast<Map>())
+            _int(h['index']): (h['letter'] as String).toUpperCase(),
+        },
       );
 
   /// 단어당 확인 횟수 (기획서 4장).
   static const maxTries = 5;
+
+  /// 단어당 글자 힌트 횟수 (기획서 4장).
+  static const maxLetterHints = 2;
 
   final int clueId;
   final bool solved;
@@ -41,31 +49,70 @@ class WordProgress {
   final int score;
   final String? answer;
 
+  /// 글자 힌트로 받은 글자. 단어 안의 위치(0부터) → 대문자.
+  final Map<int, String> hintLetters;
+
   /// 더 풀 것이 없는 단어 (맞혔거나 정답을 공개함).
   bool get done => solved || revealed;
 
-  WordProgress afterCheck(CheckResult r) => WordProgress(
+  /// 남은 글자 힌트.
+  int get hintsLeft => max(0, maxLetterHints - letterHints);
+
+  WordProgress _with({
+    bool? solved,
+    bool? revealed,
+    int? tries,
+    int? triesLeft,
+    int? letterHints,
+    int? score,
+    String? answer,
+    Map<int, String>? hintLetters,
+  }) =>
+      WordProgress(
         clueId: clueId,
+        solved: solved ?? this.solved,
+        revealed: revealed ?? this.revealed,
+        tries: tries ?? this.tries,
+        triesLeft: triesLeft ?? this.triesLeft,
+        letterHints: letterHints ?? this.letterHints,
+        score: score ?? this.score,
+        answer: answer ?? this.answer,
+        hintLetters: hintLetters ?? this.hintLetters,
+      );
+
+  WordProgress afterCheck(CheckResult r) => _with(
         solved: r.solved,
         revealed: r.revealed,
         tries: r.tries,
         triesLeft: r.triesLeft,
-        letterHints: letterHints,
         score: r.score,
-        answer: r.answer ?? answer,
+        answer: r.answer,
       );
 
   /// 서버가 no_tries_left 라고 했을 때.
-  WordProgress withoutTries() => WordProgress(
-        clueId: clueId,
-        solved: solved,
-        revealed: revealed,
-        tries: maxTries,
-        triesLeft: 0,
-        letterHints: letterHints,
-        score: score,
-        answer: answer,
+  WordProgress withoutTries() => _with(tries: maxTries, triesLeft: 0);
+
+  /// 글자 힌트를 받았을 때.
+  WordProgress afterLetterHint(LetterHint h) =>
+      _with(letterHints: h.letterHints, hintLetters: {...hintLetters, h.index: h.letter});
+
+  /// 정답을 공개했을 때. 0점이 된다.
+  WordProgress afterReveal(String word) => _with(revealed: true, score: 0, answer: word.toUpperCase());
+}
+
+/// reveal_letter 결과: 단어 안의 위치와 그 글자, 지금까지 쓴 글자 힌트 수.
+class LetterHint {
+  const LetterHint({required this.index, required this.letter, required this.letterHints});
+
+  factory LetterHint.fromJson(Map<String, dynamic> j) => LetterHint(
+        index: (j['index'] as num).toInt(),
+        letter: (j['letter'] as String).toUpperCase(),
+        letterHints: _int(j['letter_hints'], 1),
       );
+
+  final int index;
+  final String letter;
+  final int letterHints;
 }
 
 /// start_attempt 결과. [resumed]면 진행 중이던 기록을 이어 푼다.

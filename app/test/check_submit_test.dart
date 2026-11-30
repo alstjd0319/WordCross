@@ -54,6 +54,23 @@ class FlakyAttempts implements AttemptRepository {
     return inner.check(attemptId: attemptId, clueId: clueId, guess: guess, requestId: requestId);
   }
 
+  AttemptError? failHint;
+
+  @override
+  Future<LetterHint> revealLetter({required int attemptId, required int clueId, required String requestId}) async {
+    requestIds.add(requestId);
+    if (failHint case final e?) {
+      failHint = null;
+      if (loseResponse) await inner.revealLetter(attemptId: attemptId, clueId: clueId, requestId: requestId);
+      throw AttemptFailure(e);
+    }
+    return inner.revealLetter(attemptId: attemptId, clueId: clueId, requestId: requestId);
+  }
+
+  @override
+  Future<String> revealWord({required int attemptId, required int clueId, required String requestId}) =>
+      inner.revealWord(attemptId: attemptId, clueId: clueId, requestId: requestId);
+
   @override
   Future<AttemptResult> finish(int attemptId) async {
     if (failFinish case final e?) {

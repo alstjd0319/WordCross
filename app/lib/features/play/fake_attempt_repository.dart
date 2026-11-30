@@ -24,6 +24,7 @@ class _Attempt {
   final startedAt = DateTime.now();
   final lastGuess = <int, String>{};
   final lastRequest = <int, (String, CheckResult)>{};
+  final lastHint = <int, (String, LetterHint)>{};
   AttemptResult? result;
 }
 
@@ -96,12 +97,56 @@ class FakeAttemptRepository implements AttemptRepository {
       letterHints: w.letterHints,
       score: correct ? max(20, 100 - 10 * (tries - 1) - 20 * w.letterHints) : 0,
       answer: correct ? g : null,
+      hintLetters: w.hintLetters,
     );
     final r = _result(next, correct: correct, counted: true);
     a.words[clueId] = next;
     a.lastGuess[clueId] = g;
     a.lastRequest[clueId] = (requestId, r);
     return r;
+  }
+
+  /// 글자 힌트: 단어에서 아직 안 보이는 칸 중 맨 앞 칸. 맞힌 교차 단어로 채워진 칸과 이미 받은 힌트는 건너뛴다.
+  @override
+  Future<LetterHint> revealLetter({required int attemptId, required int clueId, required String requestId}) async {
+    final (a, w, answer) = await _forReveal(attemptId, clueId);
+    if (a.lastHint[clueId] case (final id, final h) when id == requestId) return h;
+    if (w.hintsLeft <= 0) throw AttemptFailure(AttemptError.noHintsLeft);
+    if (w.triesLeft <= 0) throw AttemptFailure(AttemptError.noTriesLeft);
+    final puzzle = await _puzzles.fetchPuzzle(a.puzzleId);
+    final clue = puzzle.clues.firstWhere((c) => c.id == clueId);
+    final shown = <(int, int)>{
+      for (final other in puzzle.clues)
+        if (other.id != clueId && (a.words[other.id]?.done ?? false)) ...other.cells,
+    };
+    final index = [for (var i = 0; i < clue.length; i++) i]
+        .where((i) => !w.hintLetters.containsKey(i) && !shown.contains(clue.cells[i]))
+        .firstOrNull;
+    if (index == null) throw AttemptFailure(AttemptError.nothingToReveal);
+    final h = LetterHint(index: index, letter: answer[index], letterHints: w.letterHints + 1);
+    a.words[clueId] = w.afterLetterHint(h);
+    a.lastHint[clueId] = (requestId, h);
+    return h;
+  }
+
+  @override
+  Future<String> revealWord({required int attemptId, required int clueId, required String requestId}) async {
+    final (a, w, answer) = await _forReveal(attemptId, clueId);
+    if (w.revealed) return answer;
+    a.words[clueId] = w.afterReveal(answer);
+    return answer;
+  }
+
+  /// 힌트·공개 공통 확인. 로컬 모드는 정답을 몰라서 쓸 수 없다.
+  Future<(_Attempt, WordProgress, String)> _forReveal(int attemptId, int clueId) async {
+    final a = _attempts[attemptId];
+    if (a == null || a.result != null) throw AttemptFailure(AttemptError.attemptEnded);
+    final w = a.words[clueId];
+    if (w == null) throw AttemptFailure(AttemptError.unknown);
+    final answer = (w.answer ?? answerOf?.call(a.puzzleId, clueId))?.toUpperCase();
+    if (answer == null) throw AttemptFailure(AttemptError.unavailable);
+    if (w.solved) throw AttemptFailure(AttemptError.nothingToReveal);
+    return (a, w, answer);
   }
 
   @override

@@ -34,6 +34,20 @@ class SupabaseAttemptRepository implements AttemptRepository {
       );
 
   @override
+  Future<LetterHint> revealLetter({required int attemptId, required int clueId, required String requestId}) => _call(
+        'reveal_letter',
+        {'p_attempt_id': attemptId, 'p_clue_id': clueId, 'p_request_id': requestId},
+        LetterHint.fromJson,
+      );
+
+  @override
+  Future<String> revealWord({required int attemptId, required int clueId, required String requestId}) => _call(
+        'reveal_word',
+        {'p_attempt_id': attemptId, 'p_clue_id': clueId, 'p_request_id': requestId},
+        (j) => j['answer'] as String,
+      );
+
+  @override
   Future<AttemptResult> finish(int attemptId) =>
       _call('finish_attempt', {'p_attempt_id': attemptId}, AttemptResult.fromJson);
 
@@ -60,6 +74,8 @@ class SupabaseAttemptRepository implements AttemptRepository {
       'attempt_not_found' || 'attempt_closed' => AttemptError.attemptEnded,
       'invalid_guess' => AttemptError.invalidGuess,
       'no_tries_left' => AttemptError.noTriesLeft,
+      'no_hints_left' => AttemptError.noHintsLeft,
+      'nothing_to_reveal' => AttemptError.nothingToReveal,
       _ => AttemptError.unknown,
     };
   }
