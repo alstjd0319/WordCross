@@ -52,6 +52,18 @@ class FakeAttemptRepository implements AttemptRepository {
   final _attempts = <int, _Attempt>{};
 
   @override
+  Future<Map<String, PuzzleProgress>> myProgress() async => PuzzleProgress.fromRows([
+        for (final a in _attempts.values)
+          {
+            'puzzle_id': a.puzzleId,
+            'status': a.result == null ? 'in_progress' : 'finished',
+            'started_at': a.startedAt.toIso8601String(),
+            'score': a.result?.score ?? 0,
+            'total_count': a.words.length,
+          },
+      ]);
+
+  @override
   Future<AttemptStart> start(String puzzleId) async {
     for (final a in _attempts.values) {
       if (a.puzzleId == puzzleId && a.result == null) {

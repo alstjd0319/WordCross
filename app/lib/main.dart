@@ -28,7 +28,10 @@ Future<void> main() async {
     final client = Supabase.instance.client;
     auth = SupabaseAuthRepository(client.auth, deleteAccountRpc: () => client.rpc<void>('delete_my_account'));
     puzzles = SupabasePuzzleRepository(client);
-    attempts = SupabaseAttemptRepository((function, params) => client.rpc<Object?>(function, params: params));
+    attempts = SupabaseAttemptRepository(
+      (function, params) => client.rpc<Object?>(function, params: params),
+      rows: () => client.from('attempts').select('puzzle_id, status, started_at, score, total_count'),
+    );
   } else {
     auth = FakeAuthRepository();
     puzzles = FakePuzzleRepository();

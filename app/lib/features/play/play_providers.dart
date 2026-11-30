@@ -53,9 +53,24 @@ final puzzleProvider = FutureProvider.autoDispose.family<PuzzleData, String>(
   retry: _retryUnlessPuzzleFailure,
 );
 
+/// 퍼즐 id → 내 풀이 상태 (퍼즐 목록의 완료·푸는 중 표시). 풀이를 시작하거나 제출하면 다시 받는다.
+/// 불러오지 못하면 목록은 표시 없이 그대로 보인다.
+final puzzleProgressProvider = FutureProvider<Map<String, PuzzleProgress>>(
+  (ref) async {
+    final repository = ref.watch(attemptRepositoryProvider);
+    final userId = await ref.watch(currentUserProvider.selectAsync((u) => u?.id));
+    return userId == null ? const {} : repository.myProgress();
+  },
+  retry: _retryUnlessPuzzleFailure,
+);
+
 /// 퍼즐 id → 서버 풀이 기록. 풀이 화면을 열 때 시작하고(진행 중이면 이어 풀고), 화면을 떠나면 버린다.
 final attemptProvider = FutureProvider.autoDispose.family<AttemptStart, String>(
-  (ref, puzzleId) => ref.watch(attemptRepositoryProvider).start(puzzleId),
+  (ref, puzzleId) async {
+    final start = await ref.watch(attemptRepositoryProvider).start(puzzleId);
+    if (!start.resumed) ref.invalidate(puzzleProgressProvider);
+    return start;
+  },
   retry: _retryUnlessPuzzleFailure,
 );
 
@@ -146,7 +161,13 @@ class PlayController extends Notifier<PlaySession> {
       _pending = null;
       final wasDone = state.board.progressOf(request.clue).done;
       final board = state.board.applyCheck(request.clue, r);
-      state = state.copyWith(board: board, checking: false, notice: () => _checkNotice(r, board, wasDone: wasDone));
+      state = state.copyWith(
+        board: board,
+        checking: false,
+        notice: () => _checkNotice(r, board, wasDone: wasDone),
+        // 틀렸으면 화면이 그 단어 칸을 빨갛게 흔든다 (같은 오답을 다시 내도).
+        wrongClueId: r.correct || r.revealed ? null : request.clue.id,
+      );
     } on AttemptFailure catch (e) {
       if (!ref.mounted || state.attemptId != attemptId) return;
       // 서버가 받아서 거절한 요청은 다시 보낼 필요가 없다. 닿았는지 모르는 요청만 번호를 남긴다.
@@ -235,6 +256,7 @@ class PlayController extends Notifier<PlaySession> {
       if (!ref.mounted || state.attemptId != attemptId) return;
       state = state.copyWith(submitting: false, result: result);
       ref.invalidate(wrongWordsProvider);
+      ref.invalidate(puzzleProgressProvider);
     } on AttemptFailure catch (e) {
       if (!ref.mounted || state.attemptId != attemptId) return;
       state = state.copyWith(submitting: false);

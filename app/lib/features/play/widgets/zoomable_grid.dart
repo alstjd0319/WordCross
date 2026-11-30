@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme.dart';
@@ -17,8 +18,9 @@ import 'puzzle_grid.dart';
 ///   두 손가락 확대가 어려운 사람·에뮬레이터를 위해서도 둔다.
 /// 두 번 탭해서 되돌리기는 칸 한 번 탭이 늦게 먹히게 만들어서 쓰지 않는다.
 ///
-/// 지금 단어의 힌트는 격자 위에 말풍선([HintBubble])으로 겹쳐 띄운다. ✕로 닫으면 격자 전체가 보이고,
-/// 칸을 누르거나 다른 단어로 옮기면 다시 뜬다. 글자를 넣는 동안에는 열림·닫힘이 그대로다.
+/// 지금 단어의 힌트는 격자 위에 말풍선([HintBubble])으로 겹쳐 띄운다. 화면을 처음 열면 닫혀 있어
+/// 격자 전체가 보이고, 칸을 누르거나 다른 단어로 옮기면 뜬다. ✕로 닫거나 지금 단어를 맞히면(정답 공개 포함)
+/// 닫힌다. 글자를 넣는 동안에는 열림·닫힘이 그대로다.
 class ZoomableGrid extends StatefulWidget {
   const ZoomableGrid({
     super.key,
@@ -29,6 +31,8 @@ class ZoomableGrid extends StatefulWidget {
     required this.onNext,
     this.notice,
     this.onRetry,
+    this.wrongTick = 0,
+    this.wrongClueId,
   });
 
   final PlayState state;
@@ -41,16 +45,23 @@ class ZoomableGrid extends StatefulWidget {
   final PlayNotice? notice;
   final VoidCallback? onRetry;
 
+  /// 틀릴 때마다 오르는 값과 틀린 단어. 값이 바뀌면 그 단어 칸을 빨갛게 흔들고 휴대폰을 짧게 진동한다.
+  final int wrongTick;
+  final int? wrongClueId;
+
   static const zoomButtonKey = ValueKey('grid-zoom');
 
   @override
   State<ZoomableGrid> createState() => ZoomableGridState();
 }
 
-class ZoomableGridState extends State<ZoomableGrid> with SingleTickerProviderStateMixin {
+class ZoomableGridState extends State<ZoomableGrid> with TickerProviderStateMixin {
   final _controller = TransformationController();
   late final AnimationController _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 250));
   Animation<Matrix4>? _tween;
+
+  /// 틀림 효과 (흔들림 + 빨간 테두리).
+  late final AnimationController _shake = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
 
   /// 마지막 레이아웃의 화면 크기와 칸 크기. 칸 위치를 계산할 때 쓴다.
   Size _viewport = Size.zero;
@@ -87,9 +98,19 @@ class ZoomableGridState extends State<ZoomableGrid> with SingleTickerProviderSta
   @override
   void didUpdateWidget(ZoomableGrid oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.wrongTick != oldWidget.wrongTick) {
+      _shake.forward(from: 0);
+      HapticFeedback.mediumImpact();
+    }
     final before = oldWidget.state, now = widget.state;
-    final clueChanged = before.currentClue != now.currentClue;
-    if (clueChanged) _bubbleOpen = true;
+    final clue = now.currentClue;
+    final clueChanged = before.currentClue != clue;
+    if (clueChanged) {
+      _bubbleOpen = true;
+    } else if (clue != null && !before.progressOf(clue).done && now.progressOf(clue).done) {
+      // 지금 단어를 맞혔으면 힌트는 더 필요 없다. 격자를 가리지 않게 닫는다.
+      _bubbleOpen = false;
+    }
     if (!isZoomed) return;
     final cursorMoved = before.row != now.row || before.col != now.col;
     if (clueChanged) {
@@ -99,8 +120,8 @@ class ZoomableGridState extends State<ZoomableGrid> with SingleTickerProviderSta
     }
   }
 
-  /// 힌트 말풍선이 떠 있는지. 화면을 열면 첫 단어의 힌트가 바로 보인다.
-  bool _bubbleOpen = true;
+  /// 힌트 말풍선이 떠 있는지. 화면을 처음 열면 닫혀 있다 (칸을 누르면 뜬다).
+  bool _bubbleOpen = false;
 
   void _openBubble() {
     if (!_bubbleOpen) setState(() => _bubbleOpen = true);
@@ -123,8 +144,19 @@ class ZoomableGridState extends State<ZoomableGrid> with SingleTickerProviderSta
   @override
   void dispose() {
     _anim.dispose();
+    _shake.dispose();
     _controller.dispose();
     super.dispose();
+  }
+
+  /// 방금 틀린 단어의 칸 (효과가 도는 동안만).
+  Set<(int, int)> _errorCells() {
+    final id = widget.wrongClueId;
+    if (id == null || !_shake.isAnimating) return const {};
+    for (final c in widget.state.puzzle.clues) {
+      if (c.id == id) return c.cells.toSet();
+    }
+    return const {};
   }
 
   double get _maxScale => _cell <= 0 ? 3 : math.max(1.5, _maxCell / _cell);
@@ -218,7 +250,12 @@ class ZoomableGridState extends State<ZoomableGrid> with SingleTickerProviderSta
                         child: SizedBox(
                           width: _cell * puzzle.cols,
                           height: _cell * puzzle.rows,
-                          child: PuzzleGrid(state: widget.state, onTapCell: _tapCell),
+                          child: PuzzleGrid(
+                            state: widget.state,
+                            onTapCell: _tapCell,
+                            errorCells: _errorCells(),
+                            shake: _shake,
+                          ),
                         ),
                       ),
                     ),
