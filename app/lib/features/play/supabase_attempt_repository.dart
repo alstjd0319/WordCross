@@ -41,9 +41,10 @@ class SupabaseAttemptRepository implements AttemptRepository {
       );
 
   @override
-  Future<LetterHint> revealLetter({required int attemptId, required int clueId, required String requestId}) => _call(
+  Future<LetterHint> revealLetter({required int attemptId, required int clueId, required String requestId, int? index}) =>
+      _call(
         'reveal_letter',
-        {'p_attempt_id': attemptId, 'p_clue_id': clueId, 'p_request_id': requestId},
+        {'p_attempt_id': attemptId, 'p_clue_id': clueId, 'p_request_id': requestId, 'p_index': ?index},
         LetterHint.fromJson,
       );
 

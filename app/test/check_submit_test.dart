@@ -62,15 +62,19 @@ class FlakyAttempts implements AttemptRepository {
   Future<List<WrongWord>> wrongWords() => inner.wrongWords();
 
   @override
-  Future<LetterHint> revealLetter({required int attemptId, required int clueId, required String requestId}) async {
+  Future<LetterHint> revealLetter({required int attemptId, required int clueId, required String requestId, int? index}) async {
     requestIds.add(requestId);
+    hintIndexes.add(index);
     if (failHint case final e?) {
       failHint = null;
-      if (loseResponse) await inner.revealLetter(attemptId: attemptId, clueId: clueId, requestId: requestId);
+      if (loseResponse) await inner.revealLetter(attemptId: attemptId, clueId: clueId, requestId: requestId, index: index);
       throw AttemptFailure(e);
     }
-    return inner.revealLetter(attemptId: attemptId, clueId: clueId, requestId: requestId);
+    return inner.revealLetter(attemptId: attemptId, clueId: clueId, requestId: requestId, index: index);
   }
+
+  /// 글자 힌트로 보낸 칸 위치.
+  final hintIndexes = <int?>[];
 
   @override
   Future<String> revealWord({required int attemptId, required int clueId, required String requestId}) =>

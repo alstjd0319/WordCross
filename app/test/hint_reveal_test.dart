@@ -49,6 +49,9 @@ void main() {
       expect(await repo.revealWord(attemptId: 7, clueId: 1, requestId: 'r2'), 'BRANCH');
       expect(calls.map((c) => c.$1), ['reveal_letter', 'reveal_word']);
       expect(calls.first.$2, {'p_attempt_id': 7, 'p_clue_id': 1, 'p_request_id': 'r1'});
+
+      await repo.revealLetter(attemptId: 7, clueId: 1, requestId: 'r3', index: 3);
+      expect(calls.last.$2, {'p_attempt_id': 7, 'p_clue_id': 1, 'p_request_id': 'r3', 'p_index': 3});
     });
 
     test('서버에 아직 함수가 없으면 준비 중이라고 알려 준다', () async {
@@ -80,6 +83,21 @@ void main() {
     test('앞에서부터 안 보이는 칸을 채우고, 단어당 2번까지', () async {
       expect(((await hint(1)).index, (await hint(1)).index), (0, 1));
       await expectLater(hint(1), failsWith(AttemptError.noHintsLeft));
+    });
+
+    test('칸 위치를 주면 그 칸을 채우고, 이미 보이는 칸이면 거절한다', () async {
+      final h = await repo.revealLetter(attemptId: attempt, clueId: 1, requestId: 'i3', index: 3);
+      expect((h.index, h.letter), (3, 'N'));
+      await expectLater(
+        repo.revealLetter(attemptId: attempt, clueId: 1, requestId: 'i3b', index: 3),
+        failsWith(AttemptError.nothingToReveal),
+      );
+      // 1세로 BAGGAGE 를 맞히면 1가로의 첫 칸(B)도 이미 보인다.
+      await repo.check(attemptId: attempt, clueId: 13, guess: 'BAGGAGE', requestId: 'c');
+      await expectLater(
+        repo.revealLetter(attemptId: attempt, clueId: 1, requestId: 'i0', index: 0),
+        failsWith(AttemptError.nothingToReveal),
+      );
     });
 
     test('같은 요청 번호는 한 번만 센다', () async {
@@ -134,6 +152,37 @@ void main() {
       expect(hintBadge(tester), '0');
       final button = tester.widget<InkWell>(find.descendant(of: find.byKey(const ValueKey('play-hint')), matching: find.byType(InkWell)));
       expect(button.onTap, isNull);
+    });
+
+    testWidgets('노란 칸의 글자를 알려 주고, 다음 빈칸으로 넘어간다', (tester) async {
+      final attempts = newAttempts();
+      await openPlay(tester, attempts: attempts);
+      // 1가로 BRANCH 의 4번째 칸 (0,3)
+      await tester.tap(cell(0, 3));
+      await tester.pump();
+      await tapHint(tester);
+      expect(attempts.hintIndexes, [3]);
+      expect(cellText(0, 3, 'N'), findsOneWidget);
+      expect(cellText(0, 0, 'B'), findsNothing);
+      expect(notice(tester), '4번째 글자는 N예요. 맞히면 −20점 (힌트 1번 남음)');
+      // 노란 칸이 (0,4)로 넘어가 이어서 칠 수 있다.
+      expect(cellColor(tester, 0, 4), V3Colors.butter);
+      expect(cellColor(tester, 0, 3), V3Colors.lavender);
+    });
+
+    testWidgets('노란 칸이 이미 보이는 칸이면 글자 힌트를 누를 수 없다', (tester) async {
+      final attempts = newAttempts();
+      final start = await attempts.inner.start('beg-001');
+      await attempts.inner.revealLetter(attemptId: start.attemptId, clueId: 1, requestId: 'h1', index: 2);
+      await openPlay(tester, attempts: attempts);
+      await tester.tap(cell(0, 2));
+      await tester.pump();
+      final button = tester.widget<InkWell>(find.descendant(of: find.byKey(const ValueKey('play-hint')), matching: find.byType(InkWell)));
+      expect(button.onTap, isNull);
+      await tester.tap(cell(0, 1));
+      await tester.pump();
+      final again = tester.widget<InkWell>(find.descendant(of: find.byKey(const ValueKey('play-hint')), matching: find.byType(InkWell)));
+      expect(again.onTap, isNotNull);
     });
 
     testWidgets('힌트 칸은 잠겨서 나머지만 쳐도 되고, 맞히면 점수가 깎인다', (tester) async {

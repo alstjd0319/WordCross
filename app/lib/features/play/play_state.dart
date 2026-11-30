@@ -120,9 +120,6 @@ class PlayState {
 
   bool isHinted(int r, int c) => hinted.contains((r, c));
 
-  /// 단어에 아직 보이지 않는(잠기지 않은) 칸이 있는지. 없으면 글자 힌트를 줄 칸이 없다.
-  bool hasHiddenCell(Clue clue) => clue.cells.any((c) => !locked.contains(c));
-
   WordProgress progressOf(Clue clue) => progress[clue.id] ?? WordProgress(clueId: clue.id);
 
   /// 맞혔거나 정답을 공개한 단어 수.
@@ -196,6 +193,20 @@ class PlayState {
   }
 
   PlayState applyLetterHint(Clue clue, LetterHint hint) => applyProgress([progressOf(clue).afterLetterHint(hint)]);
+
+  /// 지금 칸이 잠겼으면(글자 힌트를 받은 칸 등) 같은 단어에서 그 뒤의 잠기지 않은 칸으로 간다.
+  /// 뒤에 없으면 앞쪽의 잠기지 않은 칸, 그것도 없으면 그 자리에 있는다. 글자를 넣었을 때처럼 이어서 칠 수 있게 한다.
+  PlayState skipLocked() {
+    final clue = currentClue;
+    if (clue == null || !isLocked(row, col)) return this;
+    final cells = clue.cells;
+    final i = cells.indexOf((row, col));
+    final next = cells.indexWhere((c) => !locked.contains(c), i + 1);
+    final target = next >= 0 ? next : cells.indexWhere((c) => !locked.contains(c));
+    if (target < 0) return this;
+    final (r, c) = cells[target];
+    return _copy(row: r, col: c, dir: clue.dir);
+  }
 
   PlayState applyReveal(Clue clue, String word) => applyProgress([progressOf(clue).afterReveal(word)]);
 
