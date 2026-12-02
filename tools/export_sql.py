@@ -8,7 +8,8 @@
  * --dev 로 넣은 검수 전 퍼즐은 기본 실행(검수 완료만)을 다시 하면 숨겨진다 (published=false).
 
  * 퍼즐에 쓰인 단어만 words 에 넣는다 (word 기준 upsert).
- * 퍼즐은 id 기준 upsert, puzzle_words 는 지우고 다시 넣는다. 같은 파일을 여러 번 실행해도 안전하다.
+ * 퍼즐은 id 기준 upsert, puzzle_words 는 파일과 달라진 칸만 지우고 새 칸만 넣는다
+   (그대로인 칸의 풀이 기록은 남는다). 같은 파일을 여러 번 실행해도 안전하다.
  * 로컬: supabase db reset 때 seed.sql 이 자동 실행된다.
    실제 프로젝트: supabase db push 후 SQL Editor 나 psql 로 seed.sql 을 실행한다.
 """
@@ -91,11 +92,20 @@ def main() -> None:
             "on conflict (id) do update set level = excluded.level, rows = excluded.rows, cols = excluded.cols, "
             "template = excluded.template, blocks = excluded.blocks, word_count = excluded.word_count, "
             "reviewed = excluded.reviewed, published = excluded.published;")
-        out.append(f"delete from public.puzzle_words where puzzle_id = {q(p['id'])};")
-        out.append("insert into public.puzzle_words (puzzle_id, no, dir, row, col, length, word_id) values")
-        out.append(",\n".join(
-            f"  ({q(p['id'])}, {w['no']}, {q(w['dir'])}, {w['row']}, {w['col']}, {len(w['word'])}, "
-            f"(select id from public.words where word = {q(w['word'])}))" for w in p["words"]) + ";")
+        # puzzle_words 를 통째로 지우면 attempt_words 가 cascade 로 같이 지워져 풀이 기록이 사라진다.
+        # 파일과 달라진 칸만 지우고, 없는 칸만 넣는다.
+        values = ",\n".join(
+            f"  ({w['no']}, {q(w['dir'])}, {w['row']}, {w['col']}, {len(w['word'])}, {q(w['word'])})"
+            for w in p["words"])
+        cte = (f"with f (no, dir, row, col, length, word) as (values\n{values})\n"
+               "select f.no, f.dir::public.direction as dir, f.row, f.col, f.length, w.id as word_id "
+               "from f join public.words w on w.word = f.word")
+        out.append(f"delete from public.puzzle_words pw where pw.puzzle_id = {q(p['id'])} and not exists (\n"
+                   f"  select 1 from ({cte}) n\n"
+                   "  where (n.no, n.dir, n.row, n.col, n.length, n.word_id) = (pw.no, pw.dir, pw.row, pw.col, pw.length, pw.word_id));")
+        out.append("insert into public.puzzle_words (puzzle_id, no, dir, row, col, length, word_id)\n"
+                   f"select {q(p['id'])}, n.* from ({cte}) n\n"
+                   "on conflict do nothing;")
         out.append("")
     if not args.dev:
         # 개발용으로 공개했던 검수 전 퍼즐을 다시 숨긴다.
