@@ -13,6 +13,7 @@ import 'play_session.dart';
 import 'play_state.dart';
 import 'puzzle_repository.dart';
 import 'result_screen.dart';
+import 'widgets/elapsed_clock.dart';
 import 'widgets/letter_keyboard.dart';
 import 'widgets/zoomable_grid.dart';
 
@@ -127,6 +128,8 @@ class _PlayView extends ConsumerWidget {
             children: [
               _Header(
                 session: session,
+                attempt: ref.watch(attemptProvider(puzzleId)).value,
+                clockOffset: ref.watch(serverClockOffsetProvider),
                 onClose: () => _confirmLeave(context, session),
                 onSubmit: session.canSubmit ? () => _submit(context, state, play) : null,
               ),
@@ -261,9 +264,19 @@ class _PlayView extends ConsumerWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.session, required this.onClose, required this.onSubmit});
+  const _Header({
+    required this.session,
+    required this.attempt,
+    required this.clockOffset,
+    required this.onClose,
+    required this.onSubmit,
+  });
 
   final PlaySession session;
+  final AttemptStart? attempt;
+
+  /// 기기 시계 − 서버 시계 ([serverClockOffsetProvider]).
+  final Duration clockOffset;
   final VoidCallback onClose;
   final VoidCallback? onSubmit;
 
@@ -294,12 +307,27 @@ class _Header extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(state.puzzle.title, style: V3Text.title),
+              // 좁은 화면·큰 글자에서도 한 줄 (시계 자리를 남기려고 넘치면 줄여 보인다)
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(state.puzzle.title, style: V3Text.title, maxLines: 1),
+              ),
               // 맞힌 단어 / 전체 단어
-              Text('${state.doneWordCount} / ${state.puzzle.clues.length} 단어', style: V3Text.caption),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text('${state.doneWordCount} / ${state.puzzle.clues.length} 단어', style: V3Text.caption, maxLines: 1),
+              ),
             ],
           ),
         ),
+        ElapsedClock(
+          // 다시 시작하면(새 기록) 처음부터 센다.
+          key: ValueKey(attempt?.attemptId),
+          since: attempt?.startedAt?.add(clockOffset),
+        ),
+        const SizedBox(width: 6),
         _V3Button(
           key: const ValueKey('play-submit'),
           label: session.submitting ? '제출 중' : '제출',

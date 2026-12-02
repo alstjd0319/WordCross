@@ -5,6 +5,13 @@ import 'dart:math';
 
 int _int(Object? v, [int fallback = 0]) => (v as num?)?.toInt() ?? fallback;
 
+/// 초를 시계 모양으로. 예: 0:07, 11:42, 1:05:09
+String clockLabel(int seconds) {
+  final h = seconds ~/ 3600, m = seconds % 3600 ~/ 60, s = seconds % 60;
+  String two(int v) => v.toString().padLeft(2, '0');
+  return h > 0 ? '$h:${two(m)}:${two(s)}' : '$m:${two(s)}';
+}
+
 /// 단어 하나의 풀이 상태. 정답 철자([answer])는 맞혔거나 공개한 단어에만 들어 있다.
 class WordProgress {
   const WordProgress({
@@ -117,11 +124,12 @@ class LetterHint {
 
 /// start_attempt 결과. [resumed]면 진행 중이던 기록을 이어 푼다.
 class AttemptStart {
-  const AttemptStart({required this.attemptId, required this.resumed, required this.words});
+  const AttemptStart({required this.attemptId, required this.resumed, required this.words, this.startedAt});
 
   factory AttemptStart.fromJson(Map<String, dynamic> j) => AttemptStart(
         attemptId: (j['attempt_id'] as num).toInt(),
         resumed: j['resumed'] == true,
+        startedAt: DateTime.tryParse(j['started_at'] as String? ?? ''),
         words: [
           for (final w in (j['words'] as List? ?? const []).cast<Map>()) WordProgress.fromJson(w.cast<String, dynamic>()),
         ],
@@ -130,6 +138,9 @@ class AttemptStart {
   final int attemptId;
   final bool resumed;
   final List<WordProgress> words;
+
+  /// 풀이를 시작한 시각 (이어 풀면 처음 시작한 시각). 풀이 화면의 시계가 여기서부터 센다.
+  final DateTime? startedAt;
 }
 
 /// check_word 결과. [counted]가 false면 시도 횟수에 들어가지 않았다 (방금과 같은 오답, 이미 맞힌 단어).
@@ -266,11 +277,7 @@ class AttemptResult {
   }
 
   /// 시계 모양. 예: 11:42, 1:05:09
-  String get durationClock {
-    final h = durationSec ~/ 3600, m = durationSec % 3600 ~/ 60, s = durationSec % 60;
-    String two(int v) => v.toString().padLeft(2, '0');
-    return h > 0 ? '$h:${two(m)}:${two(s)}' : '$m:${two(s)}';
-  }
+  String get durationClock => clockLabel(durationSec);
 
   /// 쓴 글자 힌트 수.
   int get letterHints => words.fold(0, (sum, w) => sum + w.letterHints);

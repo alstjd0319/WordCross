@@ -97,13 +97,13 @@ class FakeAttemptRepository implements AttemptRepository {
   Future<AttemptStart> start(String puzzleId) async {
     for (final a in _attempts.values) {
       if (a.puzzleId == puzzleId && a.result == null) {
-        return AttemptStart(attemptId: a.id, resumed: true, words: a.words.values.toList());
+        return AttemptStart(attemptId: a.id, resumed: true, words: a.words.values.toList(), startedAt: a.startedAt);
       }
     }
     final puzzle = await _puzzles.fetchPuzzle(puzzleId);
     final a = _Attempt(_attempts.length + 1, puzzleId, {for (final c in puzzle.clues) c.id: c.length});
     _attempts[a.id] = a;
-    return AttemptStart(attemptId: a.id, resumed: false, words: a.words.values.toList());
+    return AttemptStart(attemptId: a.id, resumed: false, words: a.words.values.toList(), startedAt: a.startedAt);
   }
 
   static CheckResult _result(WordProgress w, {required bool correct, required bool counted}) => CheckResult(

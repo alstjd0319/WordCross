@@ -97,11 +97,32 @@ void invalidateMyRecords(Ref ref) {
   ref.invalidate(myRecordsProvider);
 }
 
+/// 기기 시계가 서버 시계보다 얼마나 빠른지. 새 풀이를 시작할 때마다 잰다 (서버가 준 시작 시각 ≈ 받은 순간).
+/// 풀이 화면의 시계가 서버 시작 시각에 이만큼 더해 센다. 기기 시계가 틀려도 새로 시작하면 0:00부터 보이게 하려는 것.
+final serverClockOffsetProvider = NotifierProvider<ServerClockOffset, Duration>(ServerClockOffset.new);
+
+class ServerClockOffset extends Notifier<Duration> {
+  ServerClockOffset({this.clock = DateTime.now});
+
+  /// 테스트에서 지금 시각을 고정한다.
+  final DateTime Function() clock;
+
+  @override
+  Duration build() => Duration.zero;
+
+  /// 서버가 방금 정한 시각 [serverNow]를 받았을 때 부른다.
+  void measure(DateTime serverNow) => state = clock().difference(serverNow);
+}
+
 /// 퍼즐 id → 서버 풀이 기록. 풀이 화면을 열 때 시작하고(진행 중이면 이어 풀고), 화면을 떠나면 버린다.
 final attemptProvider = FutureProvider.autoDispose.family<AttemptStart, String>(
   (ref, puzzleId) async {
     final start = await ref.watch(attemptRepositoryProvider).start(puzzleId);
-    if (!start.resumed) invalidateMyRecords(ref);
+    if (!start.resumed) {
+      invalidateMyRecords(ref);
+      final startedAt = start.startedAt;
+      if (startedAt != null) ref.read(serverClockOffsetProvider.notifier).measure(startedAt);
+    }
     return start;
   },
   retry: _retryUnlessPuzzleFailure,

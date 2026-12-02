@@ -29,6 +29,9 @@ class FlakyAttempts implements AttemptRepository {
 
   /// true면 서버가 처리한 뒤 응답만 잃어버린다.
   bool loseResponse = false;
+
+  /// 서버 시계가 기기보다 이만큼 늦다 (시작 시각을 그만큼 앞당겨 돌려준다).
+  Duration serverBehind = Duration.zero;
   final requestIds = <String>[];
 
   @override
@@ -37,7 +40,8 @@ class FlakyAttempts implements AttemptRepository {
       failStart = null;
       throw AttemptFailure(e);
     }
-    return inner.start(puzzleId);
+    final s = await inner.start(puzzleId);
+    return AttemptStart(attemptId: s.attemptId, resumed: s.resumed, words: s.words, startedAt: s.startedAt?.subtract(serverBehind));
   }
 
   @override

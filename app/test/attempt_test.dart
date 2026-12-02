@@ -27,6 +27,7 @@ void main() {
                     "tries": 0, "tries_left": 5, "letter_hints": 0, "score": 0, "answer": null}]}'''));
       expect(a.attemptId, 12);
       expect(a.resumed, isFalse);
+      expect(a.startedAt, DateTime.utc(2026, 11, 23, 6, 0, 54));
       expect(a.words.single.clueId, 33);
       expect(a.words.single.triesLeft, 5);
       expect(a.words.single.answer, isNull);
@@ -79,6 +80,10 @@ void main() {
       expect(first.finishedAt, DateTime.utc(2026, 11, 30, 6));
       expect(MyRecords.fromJson(json('{"streak_days": 0, "recent": []}')).recent, isEmpty);
     });
+  });
+
+  test('시계 모양 시간', () {
+    expect([clockLabel(0), clockLabel(7), clockLabel(702), clockLabel(3909)], ['0:00', '0:07', '11:42', '1:05:09']);
   });
 
   test('소요 시간 표시', () {
