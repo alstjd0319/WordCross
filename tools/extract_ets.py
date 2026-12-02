@@ -41,6 +41,9 @@ def split_meaning(raw: str) -> tuple[str, str]:
             if p not in pos:
                 pos.append(p)
             line = m.group(2).strip()
+        # 교재는 뜻 줄 끝에 쉼표를 남긴 채 줄을 바꾸기도 한다 ('허락하다,\n인정하다').
+        # 줄을 '; ' 로 잇기 전에 끝 쉼표·세미콜론을 떼어 ',;' 가 되지 않게 한다.
+        line = line.rstrip(",;").strip()
         if line:
             parts.append(line)
     return ", ".join(pos), "; ".join(parts)
