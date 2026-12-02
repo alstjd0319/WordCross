@@ -77,6 +77,12 @@ class SupabaseAttemptRepository implements AttemptRepository {
   Future<AttemptResult> finish(int attemptId) =>
       _call('finish_attempt', {'p_attempt_id': attemptId}, AttemptResult.fromJson);
 
+  @override
+  Future<TodayPuzzle> todayPuzzle() => _call('get_today_puzzle', const {}, TodayPuzzle.fromJson);
+
+  @override
+  Future<MyRecords> myRecords() => _call('get_my_records', const {}, MyRecords.fromJson);
+
   /// `attempts` 표는 본인 행만 읽을 수 있다 (RLS).
   @override
   Future<List<AttemptRecord>> myAttempts() async {

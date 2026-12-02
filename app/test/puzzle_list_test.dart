@@ -146,8 +146,10 @@ void main() {
     await openPuzzleTab(tester, repo);
     expect(find.text('퍼즐 목록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'), findsOneWidget);
 
+    // 홈(로컬 모드의 오늘의 퍼즐)도 목록을 읽으므로, 다시 시도 전후로 센다.
+    final before = repo.calls;
     await tester.tap(find.text('다시 시도'));
     await tester.pumpAndSettle();
-    expect(repo.calls, 2);
+    expect(repo.calls, before + 1);
   });
 }

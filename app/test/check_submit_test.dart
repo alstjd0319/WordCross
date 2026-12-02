@@ -84,6 +84,12 @@ class FlakyAttempts implements AttemptRepository {
   Future<List<AttemptRecord>> myAttempts() => inner.myAttempts();
 
   @override
+  Future<TodayPuzzle> todayPuzzle() => inner.todayPuzzle();
+
+  @override
+  Future<MyRecords> myRecords() => inner.myRecords();
+
+  @override
   Future<AttemptResult> finish(int attemptId) async {
     if (failFinish case final e?) {
       failFinish = null;

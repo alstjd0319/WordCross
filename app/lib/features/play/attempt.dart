@@ -374,3 +374,72 @@ class PuzzleProgress {
     };
   }
 }
+
+/// 홈의 오늘의 퍼즐 (`get_today_puzzle`). 날짜(한국 시간)마다 초급·중급에서 하나, 모두에게 같다.
+class TodayPuzzle {
+  const TodayPuzzle({required this.puzzleId, this.progress = PuzzleProgress.none});
+
+  /// `{date, puzzle: {id, level, rows, cols, word_count} | null, status: new|in_progress|finished, best_score, attempt_id}`
+  factory TodayPuzzle.fromJson(Map<String, dynamic> j) {
+    final puzzle = j['puzzle'] as Map?;
+    final best = (j['best_score'] as num?)?.toInt();
+    return TodayPuzzle(
+      puzzleId: puzzle?['id'] as String?,
+      progress: switch (j['status']) {
+        'in_progress' => PuzzleProgress(status: PuzzleStatus.inProgress, bestScore: best),
+        'finished' => PuzzleProgress(status: PuzzleStatus.finished, bestScore: best),
+        _ => PuzzleProgress.none,
+      },
+    );
+  }
+
+  /// 공개된 초급·중급 퍼즐이 없으면 null.
+  final String? puzzleId;
+  final PuzzleProgress progress;
+}
+
+/// 최근에 끝낸 풀이 하나 (`get_my_records`의 `recent[]`).
+class RecentRecord {
+  const RecentRecord({
+    required this.attemptId,
+    required this.puzzleId,
+    required this.level,
+    required this.score,
+    required this.finishedAt,
+  });
+
+  factory RecentRecord.fromJson(Map<String, dynamic> j) => RecentRecord(
+        attemptId: _int(j['attempt_id']),
+        puzzleId: j['puzzle_id'] as String,
+        level: j['level'] as String? ?? 'beginner',
+        score: _int(j['score']),
+        finishedAt: DateTime.parse(j['finished_at'] as String),
+      );
+
+  final int attemptId;
+  final String puzzleId;
+
+  /// beginner / intermediate / advanced
+  final String level;
+  final int score;
+  final DateTime finishedAt;
+}
+
+/// 홈의 내 기록 (`get_my_records`): 연속 학습 일수와 최근에 끝낸 풀이 (최신 순, 최대 5개).
+class MyRecords {
+  const MyRecords({this.streakDays = 0, this.recent = const []});
+
+  factory MyRecords.fromJson(Map<String, dynamic> j) => MyRecords(
+        streakDays: _int(j['streak_days']),
+        recent: [
+          for (final r in (j['recent'] as List? ?? const []).cast<Map>())
+            if (r['puzzle_id'] != null && r['finished_at'] != null) RecentRecord.fromJson(r.cast<String, dynamic>()),
+        ],
+      );
+
+  static const empty = MyRecords();
+
+  /// 퍼즐을 하나 이상 끝낸 날이 이어진 일수 (한국 시간). 오늘 아직 안 풀었어도 어제까지 이어졌으면 유지.
+  final int streakDays;
+  final List<RecentRecord> recent;
+}

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../home/home_summary.dart';
 import '../wrong_notes/wrong_word.dart';
 import 'attempt.dart';
 import 'attempt_repository.dart';
@@ -64,6 +65,33 @@ class FakeAttemptRepository implements AttemptRepository {
             totalCount: a.words.length,
           ),
       ];
+
+  /// 서버의 오늘의 퍼즐 대신 앱 규칙([pickTodayPuzzle])으로 고른다.
+  @override
+  Future<TodayPuzzle> todayPuzzle() async {
+    final pick = pickTodayPuzzle(await _puzzles.listPuzzles(), _now());
+    if (pick == null) return const TodayPuzzle(puzzleId: null);
+    final progress = PuzzleProgress.fromRecords(await myAttempts(), now: _now())[pick.id];
+    return TodayPuzzle(puzzleId: pick.id, progress: progress ?? PuzzleProgress.none);
+  }
+
+  @override
+  Future<MyRecords> myRecords() async {
+    final records = await myAttempts();
+    return MyRecords(
+      streakDays: streakDays(records, _now()),
+      recent: [
+        for (final (i, r) in recentRecords(records, limit: 5).indexed)
+          RecentRecord(
+            attemptId: i,
+            puzzleId: r.puzzleId,
+            level: levelOfPuzzleId(r.puzzleId),
+            score: r.score,
+            finishedAt: r.finishedAt!,
+          ),
+      ],
+    );
+  }
 
   @override
   Future<AttemptStart> start(String puzzleId) async {

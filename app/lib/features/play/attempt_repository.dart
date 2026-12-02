@@ -68,4 +68,10 @@ abstract interface class AttemptRepository {
 
   /// 내 풀이 기록 (`attempts` 표의 본인 행). 퍼즐 목록 상태, 홈의 최근 기록·연속 학습 일수에 쓴다.
   Future<List<AttemptRecord>> myAttempts();
+
+  /// 홈의 오늘의 퍼즐과 내 상태 (`get_today_puzzle`).
+  Future<TodayPuzzle> todayPuzzle();
+
+  /// 홈의 연속 학습 일수와 최근 기록 (`get_my_records`).
+  Future<MyRecords> myRecords();
 }

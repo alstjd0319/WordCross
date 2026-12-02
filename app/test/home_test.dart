@@ -7,6 +7,7 @@ import 'package:wordcross/features/auth/auth_providers.dart';
 import 'package:wordcross/features/auth/fake_auth_repository.dart';
 import 'package:wordcross/features/home/home_summary.dart';
 import 'package:wordcross/features/play/attempt.dart';
+import 'package:wordcross/features/play/attempt_repository.dart';
 import 'package:wordcross/features/play/fake_attempt_repository.dart';
 import 'package:wordcross/features/play/fake_puzzle_repository.dart';
 import 'package:wordcross/features/play/play_providers.dart';
@@ -18,10 +19,28 @@ import 'package:wordcross/features/wrong_notes/wrong_notes_screen.dart';
 AttemptRecord done(String id, DateTime at, {int score = 100}) =>
     AttemptRecord(puzzleId: id, status: 'finished', startedAt: at, finishedAt: at, score: score, totalCount: 10);
 
+/// 서버 함수(get_today_puzzle, get_my_records)가 준 값을 그대로 돌려주는 저장소.
+class ServerHome extends FakeAttemptRepository {
+  ServerHome(super.puzzles, {this.today, this.records = MyRecords.empty, this.fail = false});
+
+  final TodayPuzzle? today;
+  final MyRecords records;
+  final bool fail;
+
+  @override
+  Future<TodayPuzzle> todayPuzzle() async {
+    if (fail) throw AttemptFailure(AttemptError.network);
+    return today ?? const TodayPuzzle(puzzleId: null);
+  }
+
+  @override
+  Future<MyRecords> myRecords() async => records;
+}
+
 /// 로그인한 상태로 홈을 연다.
-Future<FakeAttemptRepository> openHome(WidgetTester tester, {FakeAttemptRepository? attempts}) async {
-  final puzzles = FakePuzzleRepository();
-  final repo = attempts ?? FakeAttemptRepository(puzzles);
+Future<FakeAttemptRepository> openHome(WidgetTester tester, {FakeAttemptRepository? attempts, FakePuzzleRepository? puzzles}) async {
+  final list = puzzles ?? FakePuzzleRepository();
+  final repo = attempts ?? FakeAttemptRepository(list);
   final auth = FakeAuthRepository();
   addTearDown(auth.dispose);
   await auth.signUp(email: 'user@example.com', password: 'password1', nickname: '태웅');
@@ -29,7 +48,7 @@ Future<FakeAttemptRepository> openHome(WidgetTester tester, {FakeAttemptReposito
     ProviderScope(
       overrides: [
         authRepositoryProvider.overrideWithValue(auth),
-        puzzleRepositoryProvider.overrideWithValue(puzzles),
+        puzzleRepositoryProvider.overrideWithValue(list),
         attemptRepositoryProvider.overrideWithValue(repo),
       ],
       child: const WordCrossApp(),
@@ -75,10 +94,10 @@ void main() {
     test('오늘의 퍼즐은 초급·중급에서 날마다 돌아가며 고른다', () {
       PuzzleSummary p(String id, String level) => PuzzleSummary(id: id, level: level, rows: 9, cols: 9, wordCount: 10);
       final all = [p('adv-001', 'advanced'), p('mid-001', 'intermediate'), p('beg-002', 'beginner'), p('beg-001', 'beginner')];
-      final picks = {for (var d = 0; d < 3; d++) todayPuzzle(all, now.add(Duration(days: d)))!.id};
+      final picks = {for (var d = 0; d < 3; d++) pickTodayPuzzle(all, now.add(Duration(days: d)))!.id};
       expect(picks, {'beg-001', 'beg-002', 'mid-001'});
-      expect(todayPuzzle(all, now)!.id, todayPuzzle(all, now.add(const Duration(hours: 5)))!.id); // 같은 날은 같은 퍼즐
-      expect(todayPuzzle([p('adv-001', 'advanced')], now), isNull);
+      expect(pickTodayPuzzle(all, now)!.id, pickTodayPuzzle(all, now.add(const Duration(hours: 5)))!.id); // 같은 날은 같은 퍼즐
+      expect(pickTodayPuzzle([p('adv-001', 'advanced')], now), isNull);
     });
   });
 
@@ -87,7 +106,7 @@ void main() {
       await openHome(tester);
       expect(find.text('안녕하세요, 태웅님'), findsOneWidget);
       expect(find.text('오늘도 한 판 풀어 볼까요?'), findsOneWidget);
-      final today = todayPuzzle(await FakePuzzleRepository().listPuzzles(), DateTime.now())!;
+      final today = pickTodayPuzzle(await FakePuzzleRepository().listPuzzles(), DateTime.now())!;
       expect(find.descendant(of: find.byKey(const ValueKey('home-today')), matching: find.text(today.title)), findsOneWidget);
       expect(find.text('시작하기'), findsOneWidget);
       expect(find.byKey(const ValueKey('home-streak')), findsNothing); // 아직 푼 퍼즐이 없다
@@ -123,6 +142,46 @@ void main() {
       expect(find.text('초급 #002'), findsWidgets);
       expect(find.text('0점'), findsOneWidget);
       expect(find.text('오늘'), findsOneWidget);
+    });
+
+    testWidgets('오늘의 퍼즐·연속 학습 일수·최근 기록은 서버가 준 값을 보여 준다', (tester) async {
+      final puzzles = FakePuzzleRepository();
+      final now = DateTime.now();
+      await openHome(
+        tester,
+        puzzles: puzzles,
+        attempts: ServerHome(
+          puzzles,
+          today: const TodayPuzzle(
+            puzzleId: 'mid-002',
+            progress: PuzzleProgress(status: PuzzleStatus.inProgress, bestScore: 1500),
+          ),
+          records: MyRecords(streakDays: 4, recent: [
+            RecentRecord(attemptId: 9, puzzleId: 'mid-001', level: 'intermediate', score: 2100, finishedAt: now),
+            RecentRecord(attemptId: 8, puzzleId: 'beg-001', level: 'beginner', score: 1700, finishedAt: now.subtract(const Duration(days: 1))),
+            RecentRecord(attemptId: 7, puzzleId: 'beg-002', level: 'beginner', score: 900, finishedAt: now.subtract(const Duration(days: 2))),
+            RecentRecord(attemptId: 6, puzzleId: 'beg-003', level: 'beginner', score: 800, finishedAt: now.subtract(const Duration(days: 3))),
+          ]),
+        ),
+      );
+      final card = find.byKey(const ValueKey('home-today'));
+      expect(find.descendant(of: card, matching: find.text('중급 #002')), findsOneWidget);
+      expect(find.descendant(of: card, matching: find.text('최고 1500점')), findsOneWidget);
+      expect(find.descendant(of: card, matching: find.text('이어 풀기')), findsOneWidget);
+      expect(find.text('4일 연속'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('900점'), 200, scrollable: find.byType(Scrollable).first);
+      expect(find.text('2100점'), findsOneWidget);
+      expect(find.text('어제'), findsOneWidget);
+      expect(find.text('800점'), findsNothing); // 최근 기록은 3개까지
+    });
+
+    testWidgets('오늘의 퍼즐을 못 받으면 그렇다고 알리고 시작 버튼을 막는다', (tester) async {
+      final puzzles = FakePuzzleRepository();
+      await openHome(tester, puzzles: puzzles, attempts: ServerHome(puzzles, fail: true));
+      expect(find.text('오늘의 퍼즐을 불러오지 못했어요'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('home-today-start')));
+      await tester.pumpAndSettle();
+      expect(find.byType(PuzzleDetailScreen), findsNothing);
     });
 
     testWidgets('복습 줄은 오답 노트로 간다', (tester) async {
