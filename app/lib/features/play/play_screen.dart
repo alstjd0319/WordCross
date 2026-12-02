@@ -146,6 +146,7 @@ class _PlayView extends ConsumerWidget {
                   onRetry: play.retry,
                   wrongTick: session.wrongTick,
                   wrongClueId: session.wrongClueId,
+                  onDeselect: play.deselect,
                 ),
               ),
               const SizedBox(height: 10),

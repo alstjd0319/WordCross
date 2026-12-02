@@ -52,8 +52,10 @@ abstract interface class AttemptRepository {
   });
 
   /// 글자 힌트: 아직 보이지 않는 칸 하나의 글자를 받는다 (단어당 2회, 1회 −20점).
+  /// [index]는 단어 안의 칸 위치(0부터). 화면은 지금 고른 칸(노란 칸)을 보낸다.
+  /// 없으면 서버가 아직 안 보이는 첫 칸을 고른다. 이미 보이는 칸이면 [AttemptError.nothingToReveal].
   /// [requestId]가 같으면 서버가 한 번만 처리한다 (같은 결과를 돌려줌).
-  Future<LetterHint> revealLetter({required int attemptId, required int clueId, required String requestId});
+  Future<LetterHint> revealLetter({required int attemptId, required int clueId, required String requestId, int? index});
 
   /// 정답 공개: 단어의 정답 철자를 받는다. 그 단어는 0점이 된다.
   Future<String> revealWord({required int attemptId, required int clueId, required String requestId});

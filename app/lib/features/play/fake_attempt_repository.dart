@@ -131,9 +131,10 @@ class FakeAttemptRepository implements AttemptRepository {
     return r;
   }
 
-  /// 글자 힌트: 단어에서 아직 안 보이는 칸 중 맨 앞 칸. 맞힌 교차 단어로 채워진 칸과 이미 받은 힌트는 건너뛴다.
+  /// 글자 힌트: [index] 칸, 없으면 단어에서 아직 안 보이는 칸 중 맨 앞 칸.
+  /// 맞힌 교차 단어로 채워진 칸과 이미 받은 힌트는 보이는 칸이다 (서버 letter_known 과 같음).
   @override
-  Future<LetterHint> revealLetter({required int attemptId, required int clueId, required String requestId}) async {
+  Future<LetterHint> revealLetter({required int attemptId, required int clueId, required String requestId, int? index}) async {
     final (a, w, answer) = await _forReveal(attemptId, clueId);
     if (a.lastHint[clueId] case (final id, final h) when id == requestId) return h;
     if (w.hintsLeft <= 0) throw AttemptFailure(AttemptError.noHintsLeft);
@@ -144,11 +145,11 @@ class FakeAttemptRepository implements AttemptRepository {
       for (final other in puzzle.clues)
         if (other.id != clueId && (a.words[other.id]?.done ?? false)) ...other.cells,
     };
-    final index = [for (var i = 0; i < clue.length; i++) i]
-        .where((i) => !w.hintLetters.containsKey(i) && !shown.contains(clue.cells[i]))
-        .firstOrNull;
-    if (index == null) throw AttemptFailure(AttemptError.nothingToReveal);
-    final h = LetterHint(index: index, letter: answer[index], letterHints: w.letterHints + 1);
+    bool hidden(int i) => !w.hintLetters.containsKey(i) && !shown.contains(clue.cells[i]);
+    if (index != null && (index < 0 || index >= clue.length)) throw AttemptFailure(AttemptError.unknown);
+    final at = index ?? [for (var i = 0; i < clue.length; i++) i].where(hidden).firstOrNull;
+    if (at == null || !hidden(at)) throw AttemptFailure(AttemptError.nothingToReveal);
+    final h = LetterHint(index: at, letter: answer[at], letterHints: w.letterHints + 1);
     a.words[clueId] = w.afterLetterHint(h);
     a.lastHint[clueId] = (requestId, h);
     return h;

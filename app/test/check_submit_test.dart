@@ -62,15 +62,19 @@ class FlakyAttempts implements AttemptRepository {
   Future<List<WrongWord>> wrongWords() => inner.wrongWords();
 
   @override
-  Future<LetterHint> revealLetter({required int attemptId, required int clueId, required String requestId}) async {
+  Future<LetterHint> revealLetter({required int attemptId, required int clueId, required String requestId, int? index}) async {
     requestIds.add(requestId);
+    hintIndexes.add(index);
     if (failHint case final e?) {
       failHint = null;
-      if (loseResponse) await inner.revealLetter(attemptId: attemptId, clueId: clueId, requestId: requestId);
+      if (loseResponse) await inner.revealLetter(attemptId: attemptId, clueId: clueId, requestId: requestId, index: index);
       throw AttemptFailure(e);
     }
-    return inner.revealLetter(attemptId: attemptId, clueId: clueId, requestId: requestId);
+    return inner.revealLetter(attemptId: attemptId, clueId: clueId, requestId: requestId, index: index);
   }
+
+  /// 글자 힌트로 보낸 칸 위치.
+  final hintIndexes = <int?>[];
 
   @override
   Future<String> revealWord({required int attemptId, required int clueId, required String requestId}) =>
@@ -97,7 +101,8 @@ FlakyAttempts newAttempts() =>
     ));
 
 /// 로그인한 상태로 beg-001 풀이 화면을 연다.
-Future<FlakyAttempts> openPlay(WidgetTester tester, {FlakyAttempts? attempts}) async {
+/// [select]가 false 면 퍼즐을 연 그대로 (단어를 고르지 않은 상태) 둔다.
+Future<FlakyAttempts> openPlay(WidgetTester tester, {FlakyAttempts? attempts, bool select = true}) async {
   final repo = attempts ?? newAttempts();
   final auth = FakeAuthRepository();
   addTearDown(auth.dispose);
@@ -115,8 +120,8 @@ Future<FlakyAttempts> openPlay(WidgetTester tester, {FlakyAttempts? attempts}) a
   await tester.pumpAndSettle();
   ProviderScope.containerOf(tester.element(find.byType(MaterialApp))).read(routerProvider).go(Routes.playPath('beg-001'));
   await tester.pumpAndSettle();
-  // 힌트 말풍선은 처음에 닫혀 있다. 격자가 열렸으면 지금 칸을 눌러 띄운다 (방향·안내는 그대로).
-  if (cell(0, 0).evaluate().isNotEmpty) {
+  // 처음에는 아무 단어도 고르지 않은 상태다. 격자가 열렸으면 1가로 첫 칸을 눌러 고른다 (방향·안내는 그대로).
+  if (select && cell(0, 0).evaluate().isNotEmpty) {
     await tester.tap(cell(0, 0));
     await tester.pumpAndSettle();
   }

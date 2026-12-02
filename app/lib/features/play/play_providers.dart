@@ -94,7 +94,10 @@ class PlayController extends Notifier<PlaySession> {
   _PendingCheck? _pending;
 
   /// 응답을 못 받은 글자 힌트·정답 공개 (단서 id, 요청 번호). 다시 보낼 때 같은 번호를 써서 두 번 깎이지 않게 한다.
-  (int, String)? _pendingHint, _pendingReveal;
+  (int, String)? _pendingReveal;
+
+  /// 응답을 받지 못한 글자 힌트 (단어, 칸 위치, 요청 번호). 같은 칸을 다시 보낼 때 같은 번호를 쓴다.
+  ({int clueId, int index, String requestId})? _pendingHint;
 
   /// 안내의 "다시 시도"를 누르면 할 일.
   Future<void> Function()? _retry;
@@ -121,11 +124,17 @@ class PlayController extends Notifier<PlaySession> {
 
   /// 격자가 실제로 바뀌면 안내를 지운다.
   void _board(PlayState next) {
-    if (identical(next, state.board)) return;
-    state = state.copyWith(board: next, notice: () => null);
+    final now = state.board;
+    if (identical(next, now)) return;
+    // 같은 자리를 고르거나 선택만 풀었으면 안내는 그대로 둔다.
+    final onlySelection = next.row == now.row && next.col == now.col && next.dir == now.dir && identical(next.letters, now.letters);
+    state = state.copyWith(board: next, notice: onlySelection ? null : () => null);
   }
 
   void tapCell(int row, int col) => _board(state.board.tapCell(row, col));
+
+  /// 선택 해제 (격자 주변 빈 곳·검은 칸).
+  void deselect() => _board(state.board.deselect());
   void typeLetter(String letter) => _board(state.board.typeLetter(letter));
   void backspace() => _board(state.board.backspace());
   void toggleDirection() => _board(state.board.toggleDirection());
@@ -199,19 +208,26 @@ class PlayController extends Notifier<PlaySession> {
     return PlayNotice('아직 아니에요. 확인이 ${r.triesLeft}번 남았어요.', tone: NoticeTone.error);
   }
 
-  /// 글자 힌트: 지금 단어의 안 보이는 칸 하나를 채운다. 연결이 끊겨 다시 보낼 때는 같은 요청 번호를 쓴다.
+  /// 글자 힌트: 지금 고른 칸(노란 칸)의 글자를 채운다. 연결이 끊겨 다시 보낼 때는 같은 요청 번호를 쓴다.
   Future<void> revealLetter() async {
     if (!state.canHint) return;
-    final clue = state.board.currentClue!;
-    final requestId = _pendingHint?.$1 == clue.id ? _pendingHint!.$2 : newRequestId();
-    _pendingHint = (clue.id, requestId);
+    final board0 = state.board;
+    final clue = board0.currentClue!;
+    final index = clue.cells.indexOf((board0.row, board0.col));
+    if (index < 0) return;
+    final p = _pendingHint;
+    final requestId = p != null && p.clueId == clue.id && p.index == index ? p.requestId : newRequestId();
+    _pendingHint = (clueId: clue.id, index: index, requestId: requestId);
     final attemptId = state.attemptId;
     state = state.copyWith(checking: true, notice: () => null);
     try {
-      final h = await ref.read(attemptRepositoryProvider).revealLetter(attemptId: attemptId, clueId: clue.id, requestId: requestId);
+      final h = await ref
+          .read(attemptRepositoryProvider)
+          .revealLetter(attemptId: attemptId, clueId: clue.id, requestId: requestId, index: index);
       if (!ref.mounted || state.attemptId != attemptId) return;
       _pendingHint = null;
-      final board = state.board.applyLetterHint(clue, h);
+      // 받은 칸은 잠기므로, 이어서 칠 수 있게 다음 빈칸으로 옮긴다.
+      final board = state.board.applyLetterHint(clue, h).skipLocked();
       final left = board.progressOf(clue).hintsLeft;
       state = state.copyWith(
         board: board,

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/theme.dart';
 import '../play_session.dart';
 import '../play_state.dart';
+import 'grid_spotlight.dart';
 import 'hint_bubble.dart';
 import 'puzzle_grid.dart';
 
@@ -33,6 +34,7 @@ class ZoomableGrid extends StatefulWidget {
     this.onRetry,
     this.wrongTick = 0,
     this.wrongClueId,
+    this.onDeselect,
   });
 
   final PlayState state;
@@ -48,6 +50,9 @@ class ZoomableGrid extends StatefulWidget {
   /// 틀릴 때마다 오르는 값과 틀린 단어. 값이 바뀌면 그 단어 칸을 빨갛게 흔들고 휴대폰을 짧게 진동한다.
   final int wrongTick;
   final int? wrongClueId;
+
+  /// 격자 주변 빈 곳이나 검은 칸을 누름: 단어 선택 해제 (docs/changes/word-selection.md).
+  final VoidCallback? onDeselect;
 
   static const zoomButtonKey = ValueKey('grid-zoom');
 
@@ -106,7 +111,8 @@ class ZoomableGridState extends State<ZoomableGrid> with TickerProviderStateMixi
     final clue = now.currentClue;
     final clueChanged = before.currentClue != clue;
     if (clueChanged) {
-      _bubbleOpen = true;
+      // 단어를 고르면 말풍선을 띄우고, 선택이 풀리면 닫는다.
+      _bubbleOpen = clue != null;
     } else if (clue != null && !before.progressOf(clue).done && now.progressOf(clue).done) {
       // 지금 단어를 맞혔으면 힌트는 더 필요 없다. 격자를 가리지 않게 닫는다.
       _bubbleOpen = false;
@@ -129,10 +135,17 @@ class ZoomableGridState extends State<ZoomableGrid> with TickerProviderStateMixi
 
   /// 말풍선을 닫은 채 지금 칸을 누르면 방향은 그대로 두고 말풍선만 다시 띄운다.
   void _tapCell(int r, int c) {
-    if (widget.state.puzzle.isBlock(r, c)) return;
+    if (widget.state.puzzle.isBlock(r, c)) return _unfocus();
     final reopenOnly = !_bubbleOpen && widget.state.isCursor(r, c);
     _openBubble();
     if (!reopenOnly) widget.onTapCell(r, c);
+  }
+
+  /// 빈 곳·검은 칸을 누름: 단어 선택을 풀어 스포트라이트와 말풍선을 끄고 격자 전체를 보여 준다.
+  /// 칸을 누르거나 글자를 치면 다시 골라진다.
+  void _unfocus() {
+    if (widget.state.currentClue == null) return;
+    widget.onDeselect?.call();
   }
 
   /// 지금 단어에서 화면에 보이는 부분. 확대해서 다른 곳으로 끌어가 보이지 않으면 null.
@@ -147,6 +160,15 @@ class ZoomableGridState extends State<ZoomableGrid> with TickerProviderStateMixi
     _shake.dispose();
     _controller.dispose();
     super.dispose();
+  }
+
+  /// 스포트라이트 구멍: 지금 단어 칸들 (격자 안 좌표). 단어가 없으면 null.
+  Rect? _spotlightHole() {
+    final clue = widget.state.currentClue;
+    if (clue == null || _cell <= 0) return null;
+    final (r0, c0) = clue.cells.first;
+    final (r1, c1) = clue.cells.last;
+    return Rect.fromLTRB(c0 * _cell, r0 * _cell, (c1 + 1) * _cell, (r1 + 1) * _cell);
   }
 
   /// 방금 틀린 단어의 칸 (효과가 도는 동안만).
@@ -246,15 +268,29 @@ class ZoomableGridState extends State<ZoomableGrid> with TickerProviderStateMixi
                       // 확대하지 않았을 때 끌어도 격자가 밀리지 않게 한다.
                       panEnabled: isZoomed,
                       onInteractionStart: (_) => _anim.stop(),
-                      child: Center(
-                        child: SizedBox(
-                          width: _cell * puzzle.cols,
-                          height: _cell * puzzle.rows,
-                          child: PuzzleGrid(
-                            state: widget.state,
-                            onTapCell: _tapCell,
-                            errorCells: _errorCells(),
-                            shake: _shake,
+                      // 격자 둘레 빈 곳을 누르면 스포트라이트를 끈다 (칸은 각자 눌림을 먼저 받는다).
+                      child: GestureDetector(
+                        key: const ValueKey('grid-blank'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _unfocus,
+                        child: Center(
+                          child: SizedBox(
+                            width: _cell * puzzle.cols,
+                            height: _cell * puzzle.rows,
+                            child: Stack(
+                              children: [
+                                PuzzleGrid(
+                                  state: widget.state,
+                                  onTapCell: _tapCell,
+                                  errorCells: _errorCells(),
+                                  shake: _shake,
+                                ),
+                                // 고른 단어만 밝게: 나머지 격자는 어둡게·살짝 흐리게 (격자와 같이 확대·이동한다)
+                                Positioned.fill(
+                                  child: GridSpotlight(hole: _spotlightHole(), radius: _cell * 0.24),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
