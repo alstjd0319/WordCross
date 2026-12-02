@@ -76,7 +76,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('play-close')));
     await tester.pumpAndSettle();
-    expect(find.text('시작하기'), findsOneWidget);
+    expect(find.text('이어 풀기'), findsOneWidget); // 한 번 열었으니 풀던 기록이 있다
     expect(find.byType(MainNavBar), findsNothing);
 
     await tester.tap(find.byTooltip('뒤로'));

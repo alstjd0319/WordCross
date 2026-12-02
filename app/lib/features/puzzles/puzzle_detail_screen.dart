@@ -6,6 +6,7 @@ import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../shared/widgets.dart';
 import '../auth/login_expired.dart';
+import '../play/attempt.dart';
 import '../play/play_providers.dart';
 import '../play/puzzle.dart';
 import '../play/puzzle_repository.dart';
@@ -13,7 +14,7 @@ import 'grid_preview.dart';
 
 /// Figma v3 2-3 퍼즐 상세 (3주차).
 ///
-/// 격자 미리보기, 크기·단어 수·예상 시간, 풀이 규칙, 시작하기.
+/// 격자 미리보기, 크기·단어 수·예상 시간, 풀이 규칙, 시작하기 (푸는 중이면 이어 풀기, 끝냈으면 다시 풀기).
 /// "다 풀면 찾아올 고양이"(고양이 수집 확률)는 5주차 고양이 도감과 함께 더한다.
 class PuzzleDetailScreen extends ConsumerWidget {
   const PuzzleDetailScreen({super.key, required this.puzzleId});
@@ -24,6 +25,8 @@ class PuzzleDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
     final puzzle = ref.watch(puzzleProvider(puzzleId));
+    // 내 풀이 상태를 못 받았으면 "시작하기"로 둔다.
+    final status = ref.watch(puzzleProgressProvider).value?[puzzleId]?.status ?? PuzzleStatus.notStarted;
     ref.listen(puzzleProvider(puzzleId), (_, next) {
       if (next.error case PuzzleFailure(loginExpired: true)) expireLogin(context, ref);
     });
@@ -41,7 +44,7 @@ class PuzzleDetailScreen extends ConsumerWidget {
       body: SafeArea(
         top: false,
         child: switch (puzzle) {
-          AsyncData(:final value) => _Detail(puzzle: value),
+          AsyncData(:final value) => _Detail(puzzle: value, status: status),
           AsyncError(:final error) => LoadErrorView(
               message: error is PuzzleFailure ? error.message : '퍼즐을 불러오지 못했어요.',
               onRetry: () => ref.invalidate(puzzleProvider(puzzleId)),
@@ -54,9 +57,10 @@ class PuzzleDetailScreen extends ConsumerWidget {
 }
 
 class _Detail extends StatelessWidget {
-  const _Detail({required this.puzzle});
+  const _Detail({required this.puzzle, required this.status});
 
   final PuzzleData puzzle;
+  final PuzzleStatus status;
 
   @override
   Widget build(BuildContext context) {
@@ -125,8 +129,13 @@ class _Detail extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
           child: PrimaryButton(
+            key: const ValueKey('detail-start'),
             onPressed: () => context.push(Routes.playPath(puzzle.id)),
-            child: const Text('시작하기'),
+            child: Text(switch (status) {
+              PuzzleStatus.inProgress => '이어 풀기',
+              PuzzleStatus.finished => '다시 풀기',
+              PuzzleStatus.notStarted => '시작하기',
+            }),
           ),
         ),
       ],

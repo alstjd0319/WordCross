@@ -155,8 +155,12 @@ class _PlayView extends ConsumerWidget {
                 onCheck: session.canCheck ? play.checkWord : null,
                 onHint: session.canHint ? play.revealLetter : null,
                 onReveal: session.canReveal ? () => _reveal(context, play) : null,
+                // 이 단어에 아직 쓸 수 있는 글자 힌트. 맞혔거나 공개했거나 확인 5번을 다 쓴 단어는 0.
                 hintsLeft: switch (state.currentClue) {
-                  final clue? => state.progressOf(clue).hintsLeft,
+                  final clue? => switch (state.progressOf(clue)) {
+                      final p when p.done || p.triesLeft <= 0 => 0,
+                      final p => p.hintsLeft,
+                    },
                   null => 0,
                 },
               ),

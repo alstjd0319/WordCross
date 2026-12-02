@@ -127,6 +127,28 @@ void main() {
     expect(find.text('0 / ${first.wordCount} 단어'), findsOneWidget);
   });
 
+  testWidgets('상세 버튼은 푸는 중이면 이어 풀기, 끝냈으면 다시 풀기', (tester) async {
+    final puzzles = FakePuzzleRepository();
+    final attempts = FakeAttemptRepository(puzzles);
+    await attempts.start('beg-001');
+    final done = await attempts.start('beg-002');
+    await attempts.finish(done.attemptId);
+    await openPuzzleTab(tester, puzzles, attempts: attempts);
+    Future<String?> label(String title) async {
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+      final text = find.descendant(of: find.byKey(const ValueKey('detail-start')), matching: find.byType(Text));
+      final value = tester.widget<Text>(text).data;
+      await tester.tap(find.byTooltip('뒤로'));
+      await tester.pumpAndSettle();
+      return value;
+    }
+
+    expect(await label('초급 #001'), '이어 풀기');
+    expect(await label('초급 #002'), '다시 풀기');
+    expect(await label('중급 #001'), '시작하기');
+  });
+
   testWidgets('없는 퍼즐의 상세를 열면 오류와 다시 시도 버튼을 보여 준다', (tester) async {
     await openPuzzleTab(tester, FakePuzzleRepository());
     final router = ProviderScope.containerOf(tester.element(find.byType(MaterialApp))).read(routerProvider);
