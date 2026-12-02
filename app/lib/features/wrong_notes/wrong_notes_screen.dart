@@ -114,6 +114,7 @@ class _WrongNotesScreenState extends ConsumerState<WrongNotesScreen> {
                       now: now,
                       open: _open.contains(w.wordId),
                       onTap: () => setState(() => _open.contains(w.wordId) ? _open.remove(w.wordId) : _open.add(w.wordId)),
+                      onDelete: () => _delete(w),
                     ),
                   ],
                 ],
@@ -122,6 +123,34 @@ class _WrongNotesScreenState extends ConsumerState<WrongNotesScreen> {
         ],
       ),
     );
+  }
+
+  /// 오답 노트에서 빼기: 먼저 묻고, 지운 뒤 목록을 다시 받는다.
+  Future<void> _delete(WrongWord w) async {
+    final ok = await showV3Dialog<bool>(
+      context,
+      title: '${w.word}를 뺄까요?',
+      message: '오답 노트와 복습 일정에서 빠져요.\n다시 틀리면 새로 들어와요.',
+      cancelLabel: '그대로 두기',
+      confirmLabel: '빼기',
+      confirmValue: true,
+    );
+    if (ok != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(attemptRepositoryProvider).deleteWrongWord(w.wordId);
+      _open.remove(w.wordId);
+      await _refresh();
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('${w.word}를 오답 노트에서 뺐어요.')));
+    } on PuzzleFailure catch (e) {
+      if (!mounted) return;
+      if (e.loginExpired) return expireLogin(context, ref);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('빼지 못했어요. ${e.message}')));
+    }
   }
 
   void _startReview(int due) {
@@ -220,12 +249,15 @@ class _FilterChip extends StatelessWidget {
 }
 
 class _WordRow extends StatelessWidget {
-  const _WordRow({required this.word, required this.now, required this.open, required this.onTap});
+  const _WordRow({required this.word, required this.now, required this.open, required this.onTap, required this.onDelete});
 
   final WrongWord word;
   final DateTime now;
   final bool open;
   final VoidCallback onTap;
+
+  /// 펼친 단어의 "오답 노트에서 빼기".
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -278,6 +310,21 @@ class _WordRow extends StatelessWidget {
               if (w.definitionEn != null) _Detail(label: '영어 정의', text: w.definitionEn!),
               if (w.example != null) _Detail(label: '예문', text: w.example!, highlight: w.word),
               if (w.definitionEn == null && w.example == null) const _Detail(label: '설명', text: '아직 영어 정의와 예문이 없어요.'),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  key: ValueKey('wrong-delete-${w.word}'),
+                  onPressed: onDelete,
+                  style: TextButton.styleFrom(
+                    foregroundColor: V3Colors.cocoaMuted,
+                    minimumSize: const Size(0, 36),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  icon: const Icon(Icons.delete_outline, size: 18),
+                  label: const Text('오답 노트에서 빼기'),
+                ),
+              ),
             ],
           ],
         ),

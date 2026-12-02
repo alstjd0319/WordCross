@@ -31,6 +31,7 @@ Future<void> main() async {
     attempts = SupabaseAttemptRepository(
       (function, params) => client.rpc<Object?>(function, params: params),
       rows: () => client.from('attempts').select('puzzle_id, status, started_at, finished_at, score, total_count'),
+      deleteWrong: (wordId) => client.from('wrong_words').delete().eq('word_id', wordId),
     );
   } else {
     auth = FakeAuthRepository();

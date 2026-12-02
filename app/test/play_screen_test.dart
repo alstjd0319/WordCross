@@ -13,12 +13,14 @@ import 'package:wordcross/features/play/fake_puzzle_repository.dart';
 import 'package:wordcross/features/play/play_providers.dart';
 import 'package:wordcross/features/play/play_screen.dart';
 import 'package:wordcross/features/play/play_state.dart';
+import 'package:wordcross/features/play/widgets/elapsed_clock.dart';
 import 'package:wordcross/features/play/widgets/hint_bubble.dart';
 import 'package:wordcross/features/play/widgets/letter_keyboard.dart';
 import 'package:wordcross/features/play/widgets/puzzle_grid.dart';
 import 'package:wordcross/features/play/widgets/zoomable_grid.dart';
 import 'package:wordcross/features/puzzles/puzzle_list_screen.dart';
 
+import 'check_submit_test.dart' as cs;
 import 'fixtures/test_puzzles.dart';
 
 /// 로그인한 상태로 앱을 띄운다.
@@ -61,7 +63,50 @@ Future<void> openSample(WidgetTester tester, {bool showHint = true}) async {
   }
 }
 
+String clockText(WidgetTester tester) => tester.widget<Text>(find.byKey(const ValueKey('play-clock-text'))).data!;
+
 void main() {
+  testWidgets('제출 버튼 옆에 푼 시간이 보인다', (tester) async {
+    await pumpLoggedIn(tester);
+    await openSample(tester);
+    final clock = find.byKey(ElapsedClock.valueKey);
+    expect(clock, findsOneWidget);
+    expect(clockText(tester), matches(RegExp(r'^0:0[0-9]$'))); // 방금 시작
+    // 같은 줄, 제출 버튼 바로 왼쪽
+    final submit = tester.getRect(find.byKey(const ValueKey('play-submit')));
+    final rect = tester.getRect(clock);
+    expect(rect.right, lessThanOrEqualTo(submit.left));
+    expect((rect.center.dy - submit.center.dy).abs(), lessThan(1));
+  });
+
+  testWidgets('기기 시계가 서버와 달라도 새로 시작하면 0:00부터 세고, 이어 풀 때도 맞춘다', (tester) async {
+    final attempts = cs.newAttempts()..serverBehind = const Duration(seconds: 31);
+    await cs.openPlay(tester, attempts: attempts);
+    expect(clockText(tester), matches(RegExp(r'^0:0[0-9]$')));
+    // 나갔다가 이어 풀기: 서버 시작 시각은 그대로지만 같은 차이로 맞춘다.
+    await tester.tap(find.byKey(const ValueKey('play-close')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(ElapsedClock.valueKey), findsNothing);
+    ProviderScope.containerOf(tester.element(find.byType(MaterialApp))).read(routerProvider).go(Routes.playPath('beg-001'));
+    await tester.pumpAndSettle();
+    expect(find.text('풀던 기록을 이어서 풀어요.'), findsOneWidget);
+    expect(clockText(tester), matches(RegExp(r'^0:0[0-9]$')));
+  });
+
+  testWidgets('시계는 풀이를 시작한 시각부터 1초마다 센다 (이어 풀어도 이어짐)', (tester) async {
+    var now = DateTime(2026, 12, 2, 10, 4, 12);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: ElapsedClock(since: DateTime(2026, 12, 2, 10), clock: () => now)),
+    ));
+    expect(clockText(tester), '4:12');
+    now = now.add(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(clockText(tester), '4:13');
+    now = now.add(const Duration(hours: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(clockText(tester), '1:04:13');
+  });
+
   testWidgets('목록 → 상세 → 시작하기로 열면 하단 메뉴 없이 격자·힌트·키보드가 나오고, 닫으면 상세로 돌아간다', (tester) async {
     await pumpLoggedIn(tester);
     await openSample(tester);
@@ -76,7 +121,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('play-close')));
     await tester.pumpAndSettle();
-    expect(find.text('시작하기'), findsOneWidget);
+    expect(find.text('이어 풀기'), findsOneWidget); // 한 번 열었으니 풀던 기록이 있다
     expect(find.byType(MainNavBar), findsNothing);
 
     await tester.tap(find.byTooltip('뒤로'));

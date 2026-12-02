@@ -27,6 +27,7 @@ void main() {
                     "tries": 0, "tries_left": 5, "letter_hints": 0, "score": 0, "answer": null}]}'''));
       expect(a.attemptId, 12);
       expect(a.resumed, isFalse);
+      expect(a.startedAt, DateTime.utc(2026, 11, 23, 6, 0, 54));
       expect(a.words.single.clueId, 33);
       expect(a.words.single.triesLeft, 5);
       expect(a.words.single.answer, isNull);
@@ -52,6 +53,37 @@ void main() {
       expect(r.accuracyPercent, 89);
       expect(r.durationLabel, '6분 52초');
     });
+
+    test('get_today_puzzle', () {
+      final t = TodayPuzzle.fromJson(json('''
+        {"date": "2026-11-30", "puzzle": {"id": "mid-004", "level": "intermediate", "rows": 13, "cols": 13,
+         "word_count": 28}, "status": "new", "best_score": null, "attempt_id": null}'''));
+      expect((t.puzzleId, t.progress.status, t.progress.bestScore), ('mid-004', PuzzleStatus.notStarted, null));
+      final done = TodayPuzzle.fromJson(json('{"puzzle": {"id": "beg-002"}, "status": "finished", "best_score": 1780}'));
+      expect((done.progress.status, done.progress.bestScore), (PuzzleStatus.finished, 1780));
+      expect(TodayPuzzle.fromJson(json('{"puzzle": {"id": "beg-002"}, "status": "in_progress", "attempt_id": 3}')).progress.status,
+          PuzzleStatus.inProgress);
+      expect(TodayPuzzle.fromJson(json('{"date": "2026-11-30", "puzzle": null, "status": "new"}')).puzzleId, isNull);
+    });
+
+    test('get_my_records', () {
+      final r = MyRecords.fromJson(json('''
+        {"streak_days": 3, "played_today": true,
+         "puzzles": [{"puzzle_id": "beg-001", "plays": 2, "best_score": 1780, "max_score": 1900,
+                      "last_finished_at": "2026-11-30T06:00:00Z", "in_progress": false}],
+         "recent": [{"attempt_id": 12, "puzzle_id": "beg-001", "level": "beginner", "score": 1580,
+                     "max_score": 1900, "correct": 17, "total": 19, "accuracy": 0.895,
+                     "duration_sec": 412, "finished_at": "2026-11-30T06:00:00Z"}]}'''));
+      expect(r.streakDays, 3);
+      final first = r.recent.single;
+      expect((first.attemptId, first.puzzleId, first.level, first.score), (12, 'beg-001', 'beginner', 1580));
+      expect(first.finishedAt, DateTime.utc(2026, 11, 30, 6));
+      expect(MyRecords.fromJson(json('{"streak_days": 0, "recent": []}')).recent, isEmpty);
+    });
+  });
+
+  test('시계 모양 시간', () {
+    expect([clockLabel(0), clockLabel(7), clockLabel(702), clockLabel(3909)], ['0:00', '0:07', '11:42', '1:05:09']);
   });
 
   test('소요 시간 표시', () {
@@ -78,16 +110,22 @@ void main() {
         return switch (f) {
           'start_attempt' => {'attempt_id': 1, 'resumed': true, 'words': <Object>[]},
           'check_word' => {'correct': false, 'tries': 1, 'tries_left': 4, 'score': 0},
+          'get_today_puzzle' => {'puzzle': {'id': 'mid-004'}, 'status': 'new'},
+          'get_my_records' => {'streak_days': 2, 'recent': <Object>[]},
           _ => {'score': 0, 'max_score': 100, 'correct': 0, 'total': 1, 'duration_sec': 3},
         };
       });
       expect((await repo.start('beg-001')).resumed, isTrue);
       await repo.check(attemptId: 1, clueId: 33, guess: 'NOTE', requestId: 'id-1');
       await repo.finish(1);
+      expect((await repo.todayPuzzle()).puzzleId, 'mid-004');
+      expect((await repo.myRecords()).streakDays, 2);
       expect(calls, [
         ['start_attempt', {'p_puzzle_id': 'beg-001'}],
         ['check_word', {'p_attempt_id': 1, 'p_clue_id': 33, 'p_guess': 'NOTE', 'p_request_id': 'id-1'}],
         ['finish_attempt', {'p_attempt_id': 1}],
+        ['get_today_puzzle', <String, dynamic>{}],
+        ['get_my_records', <String, dynamic>{}],
       ]);
     });
 

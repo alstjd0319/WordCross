@@ -12,7 +12,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:wordcross/features/play/supabase_attempt_repository.dart';
 
 import 'check_submit_test.dart'
-    show FlakyAttempts, cell, cellColor, cellText, newAttempts, notice, openPlay, tapCheck, type;
+    show FlakyAttempts, cell, cellColor, cellText, clearWord, newAttempts, notice, openPlay, tapCheck, type;
 import 'fixtures/test_puzzles.dart';
 
 Matcher failsWith(AttemptError e) => throwsA(isA<AttemptFailure>().having((f) => f.error, 'error', e));
@@ -194,6 +194,20 @@ void main() {
       expect(notice(tester), '정답이에요! +80점');
     });
 
+    testWidgets('확인 5번을 다 쓴 단어는 글자 힌트 숫자도 0이다', (tester) async {
+      await openPlay(tester);
+      expect(hintBadge(tester), '2');
+      for (final (i, guess) in ['AAAAAA', 'CCCCCC', 'DDDDDD', 'EEEEEE', 'FFFFFF'].indexed) {
+        if (i > 0) await clearWord(tester, 6);
+        await type(tester, guess);
+        await tapCheck(tester);
+      }
+      expect(notice(tester), '확인 5번을 다 썼어요. 정답 공개만 할 수 있어요.');
+      expect(hintBadge(tester), '0');
+      final button = tester.widget<InkWell>(find.descendant(of: find.byKey(const ValueKey('play-hint')), matching: find.byType(InkWell)));
+      expect(button.onTap, isNull);
+    });
+
     testWidgets('정답 공개는 먼저 묻고, 공개하면 단어가 채워지고 더 풀 수 없다', (tester) async {
       await openPlay(tester);
       await tester.tap(find.byKey(const ValueKey('play-reveal')));
@@ -211,6 +225,7 @@ void main() {
       expect(cellColor(tester, 0, 3), V3Colors.mint);
       expect(notice(tester), '정답은 BRANCH예요. 이 단어는 0점이고 오답 노트에 들어가요.');
       expect(find.text('1 / 24 단어'), findsOneWidget);
+      expect(hintBadge(tester), '0'); // 공개한 단어에는 쓸 수 있는 힌트가 없다
     });
 
     testWidgets('다시 열면 받은 힌트 글자를 서버 기록대로 보여 준다', (tester) async {

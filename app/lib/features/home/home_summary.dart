@@ -1,4 +1,7 @@
 /// 홈 화면에 보여 줄 값 계산 (화면 없이 단위 테스트한다).
+///
+/// 실제 서버에서는 오늘의 퍼즐·연속 학습 일수·최근 기록을 서버 함수(`get_today_puzzle`, `get_my_records`)가 준다.
+/// 여기 규칙은 로컬 모드의 가짜 저장소가 서버 대신 쓴다.
 library;
 
 import '../play/attempt.dart';
@@ -36,10 +39,8 @@ String relativeDay(DateTime t, DateTime now) {
   return d <= 0 ? '오늘' : d == 1 ? '어제' : '$d일 전';
 }
 
-/// 오늘의 퍼즐: 초급·중급 퍼즐을 목록 순서로 날마다 하나씩 돌아가며 고른다 (기획서: 초급·중급에서 선택).
-///
-/// 서버의 "오늘의 퍼즐 선택"(김민성 4주차)이 생기면 그 값으로 바꾼다. 그 전까지 쓰는 앱의 임시 규칙이다.
-PuzzleSummary? todayPuzzle(Iterable<PuzzleSummary> all, DateTime now) {
+/// 오늘의 퍼즐 (로컬 모드): 초급·중급 퍼즐을 목록 순서로 날마다 하나씩 돌아가며 고른다 (기획서: 초급·중급에서 선택).
+PuzzleSummary? pickTodayPuzzle(Iterable<PuzzleSummary> all, DateTime now) {
   final pool = [
     for (final p in all)
       if (p.puzzleLevel == PuzzleLevel.beginner || p.puzzleLevel == PuzzleLevel.intermediate) p,
@@ -48,3 +49,10 @@ PuzzleSummary? todayPuzzle(Iterable<PuzzleSummary> all, DateTime now) {
   final day = _day(now).difference(DateTime(2026)).inDays;
   return pool[day % pool.length];
 }
+
+/// 퍼즐 id 앞부분으로 난이도를 짐작한다 (beg-001 → beginner).
+String levelOfPuzzleId(String id) => switch (id.split('-').first) {
+      'mid' => 'intermediate',
+      'adv' => 'advanced',
+      _ => 'beginner',
+    };

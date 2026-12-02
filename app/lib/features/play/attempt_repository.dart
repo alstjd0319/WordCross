@@ -66,6 +66,15 @@ abstract interface class AttemptRepository {
   /// 내 오답 노트. 제출할 때 서버가 틀린·공개한·못 푼 단어를 쌓는다 (기획서 4장).
   Future<List<WrongWord>> wrongWords();
 
+  /// 오답 노트에서 단어 하나를 뺀다 (본인 행만 지울 수 있음). 다시 틀리면 새로 들어간다.
+  Future<void> deleteWrongWord(int wordId);
+
   /// 내 풀이 기록 (`attempts` 표의 본인 행). 퍼즐 목록 상태, 홈의 최근 기록·연속 학습 일수에 쓴다.
   Future<List<AttemptRecord>> myAttempts();
+
+  /// 홈의 오늘의 퍼즐과 내 상태 (`get_today_puzzle`).
+  Future<TodayPuzzle> todayPuzzle();
+
+  /// 홈의 연속 학습 일수와 최근 기록 (`get_my_records`).
+  Future<MyRecords> myRecords();
 }

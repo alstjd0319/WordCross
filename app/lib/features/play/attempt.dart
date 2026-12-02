@@ -5,6 +5,13 @@ import 'dart:math';
 
 int _int(Object? v, [int fallback = 0]) => (v as num?)?.toInt() ?? fallback;
 
+/// 초를 시계 모양으로. 예: 0:07, 11:42, 1:05:09
+String clockLabel(int seconds) {
+  final h = seconds ~/ 3600, m = seconds % 3600 ~/ 60, s = seconds % 60;
+  String two(int v) => v.toString().padLeft(2, '0');
+  return h > 0 ? '$h:${two(m)}:${two(s)}' : '$m:${two(s)}';
+}
+
 /// 단어 하나의 풀이 상태. 정답 철자([answer])는 맞혔거나 공개한 단어에만 들어 있다.
 class WordProgress {
   const WordProgress({
@@ -117,11 +124,12 @@ class LetterHint {
 
 /// start_attempt 결과. [resumed]면 진행 중이던 기록을 이어 푼다.
 class AttemptStart {
-  const AttemptStart({required this.attemptId, required this.resumed, required this.words});
+  const AttemptStart({required this.attemptId, required this.resumed, required this.words, this.startedAt});
 
   factory AttemptStart.fromJson(Map<String, dynamic> j) => AttemptStart(
         attemptId: (j['attempt_id'] as num).toInt(),
         resumed: j['resumed'] == true,
+        startedAt: DateTime.tryParse(j['started_at'] as String? ?? ''),
         words: [
           for (final w in (j['words'] as List? ?? const []).cast<Map>()) WordProgress.fromJson(w.cast<String, dynamic>()),
         ],
@@ -130,6 +138,9 @@ class AttemptStart {
   final int attemptId;
   final bool resumed;
   final List<WordProgress> words;
+
+  /// 풀이를 시작한 시각 (이어 풀면 처음 시작한 시각). 풀이 화면의 시계가 여기서부터 센다.
+  final DateTime? startedAt;
 }
 
 /// check_word 결과. [counted]가 false면 시도 횟수에 들어가지 않았다 (방금과 같은 오답, 이미 맞힌 단어).
@@ -266,11 +277,7 @@ class AttemptResult {
   }
 
   /// 시계 모양. 예: 11:42, 1:05:09
-  String get durationClock {
-    final h = durationSec ~/ 3600, m = durationSec % 3600 ~/ 60, s = durationSec % 60;
-    String two(int v) => v.toString().padLeft(2, '0');
-    return h > 0 ? '$h:${two(m)}:${two(s)}' : '$m:${two(s)}';
-  }
+  String get durationClock => clockLabel(durationSec);
 
   /// 쓴 글자 힌트 수.
   int get letterHints => words.fold(0, (sum, w) => sum + w.letterHints);
@@ -373,4 +380,73 @@ class PuzzleProgress {
             : PuzzleProgress(status: PuzzleStatus.finished, bestScore: best[id]!.$1, maxScore: best[id]!.$2),
     };
   }
+}
+
+/// 홈의 오늘의 퍼즐 (`get_today_puzzle`). 날짜(한국 시간)마다 초급·중급에서 하나, 모두에게 같다.
+class TodayPuzzle {
+  const TodayPuzzle({required this.puzzleId, this.progress = PuzzleProgress.none});
+
+  /// `{date, puzzle: {id, level, rows, cols, word_count} | null, status: new|in_progress|finished, best_score, attempt_id}`
+  factory TodayPuzzle.fromJson(Map<String, dynamic> j) {
+    final puzzle = j['puzzle'] as Map?;
+    final best = (j['best_score'] as num?)?.toInt();
+    return TodayPuzzle(
+      puzzleId: puzzle?['id'] as String?,
+      progress: switch (j['status']) {
+        'in_progress' => PuzzleProgress(status: PuzzleStatus.inProgress, bestScore: best),
+        'finished' => PuzzleProgress(status: PuzzleStatus.finished, bestScore: best),
+        _ => PuzzleProgress.none,
+      },
+    );
+  }
+
+  /// 공개된 초급·중급 퍼즐이 없으면 null.
+  final String? puzzleId;
+  final PuzzleProgress progress;
+}
+
+/// 최근에 끝낸 풀이 하나 (`get_my_records`의 `recent[]`).
+class RecentRecord {
+  const RecentRecord({
+    required this.attemptId,
+    required this.puzzleId,
+    required this.level,
+    required this.score,
+    required this.finishedAt,
+  });
+
+  factory RecentRecord.fromJson(Map<String, dynamic> j) => RecentRecord(
+        attemptId: _int(j['attempt_id']),
+        puzzleId: j['puzzle_id'] as String,
+        level: j['level'] as String? ?? 'beginner',
+        score: _int(j['score']),
+        finishedAt: DateTime.parse(j['finished_at'] as String),
+      );
+
+  final int attemptId;
+  final String puzzleId;
+
+  /// beginner / intermediate / advanced
+  final String level;
+  final int score;
+  final DateTime finishedAt;
+}
+
+/// 홈의 내 기록 (`get_my_records`): 연속 학습 일수와 최근에 끝낸 풀이 (최신 순, 최대 5개).
+class MyRecords {
+  const MyRecords({this.streakDays = 0, this.recent = const []});
+
+  factory MyRecords.fromJson(Map<String, dynamic> j) => MyRecords(
+        streakDays: _int(j['streak_days']),
+        recent: [
+          for (final r in (j['recent'] as List? ?? const []).cast<Map>())
+            if (r['puzzle_id'] != null && r['finished_at'] != null) RecentRecord.fromJson(r.cast<String, dynamic>()),
+        ],
+      );
+
+  static const empty = MyRecords();
+
+  /// 퍼즐을 하나 이상 끝낸 날이 이어진 일수 (한국 시간). 오늘 아직 안 풀었어도 어제까지 이어졌으면 유지.
+  final int streakDays;
+  final List<RecentRecord> recent;
 }

@@ -29,6 +29,9 @@ class FlakyAttempts implements AttemptRepository {
 
   /// true면 서버가 처리한 뒤 응답만 잃어버린다.
   bool loseResponse = false;
+
+  /// 서버 시계가 기기보다 이만큼 늦다 (시작 시각을 그만큼 앞당겨 돌려준다).
+  Duration serverBehind = Duration.zero;
   final requestIds = <String>[];
 
   @override
@@ -37,7 +40,8 @@ class FlakyAttempts implements AttemptRepository {
       failStart = null;
       throw AttemptFailure(e);
     }
-    return inner.start(puzzleId);
+    final s = await inner.start(puzzleId);
+    return AttemptStart(attemptId: s.attemptId, resumed: s.resumed, words: s.words, startedAt: s.startedAt?.subtract(serverBehind));
   }
 
   @override
@@ -62,6 +66,9 @@ class FlakyAttempts implements AttemptRepository {
   Future<List<WrongWord>> wrongWords() => inner.wrongWords();
 
   @override
+  Future<void> deleteWrongWord(int wordId) => inner.deleteWrongWord(wordId);
+
+  @override
   Future<LetterHint> revealLetter({required int attemptId, required int clueId, required String requestId, int? index}) async {
     requestIds.add(requestId);
     hintIndexes.add(index);
@@ -82,6 +89,12 @@ class FlakyAttempts implements AttemptRepository {
 
   @override
   Future<List<AttemptRecord>> myAttempts() => inner.myAttempts();
+
+  @override
+  Future<TodayPuzzle> todayPuzzle() => inner.todayPuzzle();
+
+  @override
+  Future<MyRecords> myRecords() => inner.myRecords();
 
   @override
   Future<AttemptResult> finish(int attemptId) async {

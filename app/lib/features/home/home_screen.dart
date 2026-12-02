@@ -11,6 +11,7 @@ import '../play/attempt.dart';
 import '../play/play_providers.dart';
 import '../play/puzzle.dart';
 import '../play/puzzle_repository.dart';
+import '../play/result_screen.dart';
 import '../puzzles/level_badge.dart';
 import '../wrong_notes/wrong_word.dart';
 import 'home_summary.dart';
@@ -18,7 +19,8 @@ import 'home_summary.dart';
 /// Figma v3 2-1 홈.
 ///
 /// 인사·연속 학습 일수, 오늘의 퍼즐, 난이도별 시작, 복습할 단어, 최근 기록.
-/// 오늘의 퍼즐은 서버의 선택 기능이 생기기 전까지 앱이 날짜로 고른다 ([todayPuzzle]).
+/// 오늘의 퍼즐·연속 학습 일수·최근 기록은 서버 함수(`get_today_puzzle`, `get_my_records`)가 준다.
+/// 퍼즐 제목·크기·예상 시간은 퍼즐 목록에서 찾는다.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key, this.clock});
 
@@ -33,17 +35,19 @@ class HomeScreen extends ConsumerWidget {
       if (v.error case PuzzleFailure(loginExpired: true)) expireLogin(context, ref);
     }
     ref.listen(puzzleListProvider, (_, next) => onLoad(next));
-    ref.listen(myAttemptsProvider, (_, next) => onLoad(next));
+    ref.listen(todayPuzzleProvider, (_, next) => onLoad(next));
+    ref.listen(myRecordsProvider, (_, next) => onLoad(next));
     final name = ref.watch(currentUserProvider).value?.displayName;
     final puzzles = ref.watch(puzzleListProvider).value ?? const <PuzzleSummary>[];
-    final attempts = ref.watch(myAttemptsProvider).value ?? const <AttemptRecord>[];
-    final progress = ref.watch(puzzleProgressProvider).value ?? const <String, PuzzleProgress>{};
+    final todayAsync = ref.watch(todayPuzzleProvider);
+    final records = ref.watch(myRecordsProvider).value ?? MyRecords.empty;
     // 오답 노트는 서버 함수가 없으면 실패한다. 그때는 복습 줄에 숫자 없이 보여 준다.
     final wrong = ref.watch(wrongWordsProvider).value;
-    final today = todayPuzzle(puzzles, now);
-    final streak = streakDays(attempts, now);
-    final recent = recentRecords(attempts);
     final byId = {for (final p in puzzles) p.id: p};
+    final todayId = todayAsync.value?.puzzleId;
+    final today = todayId == null ? null : byId[todayId];
+    final streak = records.streakDays;
+    final recent = records.recent.take(3).toList();
 
     return Scaffold(
       backgroundColor: V3Colors.cream,
@@ -51,7 +55,8 @@ class HomeScreen extends ConsumerWidget {
         child: RefreshIndicator(
           color: V3Colors.peach,
           onRefresh: () async {
-            ref.invalidate(myAttemptsProvider);
+            ref.invalidate(todayPuzzleProvider);
+            ref.invalidate(myRecordsProvider);
             ref.invalidate(wrongWordsProvider);
             await ref.refresh(puzzleListProvider.future).catchError((_) => <PuzzleSummary>[]);
           },
@@ -76,7 +81,9 @@ class HomeScreen extends ConsumerWidget {
               const SizedBox(height: 16),
               _TodayCard(
                 puzzle: today,
-                progress: today == null ? PuzzleProgress.none : progress[today.id] ?? PuzzleProgress.none,
+                // 불러오는 중이 아닌데 퍼즐이 없음: 서버 오류이거나 공개된 초급·중급 퍼즐이 없음
+                failed: today == null && !todayAsync.isLoading && (todayAsync.hasError || todayAsync.hasValue),
+                progress: todayAsync.value?.progress ?? PuzzleProgress.none,
                 onStart: today == null ? null : () => context.push(Routes.puzzleDetailPath(today.id)),
               ),
               const SizedBox(height: 20),
@@ -103,13 +110,29 @@ class HomeScreen extends ConsumerWidget {
               else
                 for (final (i, r) in recent.indexed) ...[
                   if (i > 0) const DashedDivider(),
-                  _RecentRow(record: r, summary: byId[r.puzzleId], now: now),
+                  _RecentRow(record: r, now: now, onTap: () => _openResult(context, ref, r)),
                 ],
             ],
           ),
         ),
       ),
     );
+  }
+}
+
+/// 최근 기록을 누름: 그 풀이의 결과를 다시 연다 (끝낸 기록에 finish_attempt 를 부르면 같은 결과를 준다).
+Future<void> _openResult(BuildContext context, WidgetRef ref, RecentRecord r) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    final result = await ref.read(attemptRepositoryProvider).finish(r.attemptId);
+    if (!context.mounted) return;
+    context.push(Routes.resultPath(r.puzzleId), extra: ResultArgs(puzzleId: r.puzzleId, level: r.level, result: result));
+  } on PuzzleFailure catch (e) {
+    if (!context.mounted) return;
+    if (e.loginExpired) return expireLogin(context, ref);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('결과를 불러오지 못했어요. ${e.message}')));
   }
 }
 
@@ -142,9 +165,12 @@ class _StreakChip extends StatelessWidget {
 
 /// 오늘의 퍼즐 카드 (버터).
 class _TodayCard extends StatelessWidget {
-  const _TodayCard({required this.puzzle, required this.progress, required this.onStart});
+  const _TodayCard({required this.puzzle, required this.failed, required this.progress, required this.onStart});
 
   final PuzzleSummary? puzzle;
+
+  /// 오늘의 퍼즐을 받지 못함 (당겨서 새로고침하면 다시 받음).
+  final bool failed;
   final PuzzleProgress progress;
   final VoidCallback? onStart;
 
@@ -174,7 +200,10 @@ class _TodayCard extends StatelessWidget {
                   children: [
                     Text('오늘의 퍼즐', style: V3Text.caption.copyWith(fontFamily: V3Fonts.jua, color: V3Colors.cocoa)),
                     const SizedBox(height: 4),
-                    Text(p?.title ?? '퍼즐을 불러오는 중이에요', style: V3Text.title.copyWith(fontSize: p == null ? 18 : 26)),
+                    Text(
+                      p?.title ?? (failed ? '오늘의 퍼즐을 불러오지 못했어요' : '퍼즐을 불러오는 중이에요'),
+                      style: V3Text.title.copyWith(fontSize: p == null ? 18 : 26),
+                    ),
                     if (p != null) ...[
                       const SizedBox(height: 4),
                       Text(
@@ -310,43 +339,42 @@ class _ReviewRow extends StatelessWidget {
   }
 }
 
+/// 최근 기록 한 줄. 누르면 그 결과를 다시 본다.
 class _RecentRow extends StatelessWidget {
-  const _RecentRow({required this.record, required this.summary, required this.now});
+  const _RecentRow({required this.record, required this.now, required this.onTap});
 
-  final AttemptRecord record;
-  final PuzzleSummary? summary;
+  final RecentRecord record;
   final DateTime now;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final level = summary?.level ?? _levelFromId(record.puzzleId);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          LevelBadge(level: level, size: 34),
-          const SizedBox(width: 10),
-          Expanded(child: Text(puzzleTitle(record.puzzleId, level), style: V3Text.button.copyWith(fontSize: 16))),
-          Text('${record.score}점', style: V3Text.button.copyWith(fontSize: 16)),
-          const SizedBox(width: 12),
-          SizedBox(
-            width: 44,
-            child: Text(
-              relativeDay(record.finishedAt!, now),
-              textAlign: TextAlign.end,
-              style: V3Text.caption.copyWith(fontSize: 12),
+    final level = record.level;
+    return InkWell(
+      key: ValueKey('home-recent-${record.attemptId}'),
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            LevelBadge(level: level, size: 34),
+            const SizedBox(width: 10),
+            Expanded(child: Text(puzzleTitle(record.puzzleId, level), style: V3Text.button.copyWith(fontSize: 16))),
+            Text('${record.score}점', style: V3Text.button.copyWith(fontSize: 16)),
+            const SizedBox(width: 12),
+            SizedBox(
+              width: 44,
+              child: Text(
+                relativeDay(record.finishedAt, now),
+                textAlign: TextAlign.end,
+                style: V3Text.caption.copyWith(fontSize: 12),
+              ),
             ),
-          ),
-        ],
+            const Icon(Icons.chevron_right, size: 20, color: V3Colors.cocoaMuted),
+          ],
+        ),
       ),
     );
   }
-
-  /// 목록을 아직 못 받았을 때 id 앞부분으로 난이도를 짐작한다 (beg-001 → beginner).
-  static String _levelFromId(String id) => switch (id.split('-').first) {
-        'beg' => 'beginner',
-        'mid' => 'intermediate',
-        'adv' => 'advanced',
-        _ => 'beginner',
-      };
 }

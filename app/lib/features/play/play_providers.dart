@@ -60,7 +60,7 @@ final puzzleProgressProvider = FutureProvider<Map<String, PuzzleProgress>>(
   retry: _retryUnlessPuzzleFailure,
 );
 
-/// 내 풀이 기록. 퍼즐 목록 상태와 홈(최근 기록·연속 학습 일수)이 같이 쓴다. 풀이를 시작하거나 제출하면 다시 받는다.
+/// 내 풀이 기록 (`attempts` 표). 퍼즐 목록의 완료·푸는 중 표시에 쓴다. 풀이를 시작하거나 제출하면 다시 받는다.
 final myAttemptsProvider = FutureProvider<List<AttemptRecord>>(
   (ref) async {
     final repository = ref.watch(attemptRepositoryProvider);
@@ -70,11 +70,59 @@ final myAttemptsProvider = FutureProvider<List<AttemptRecord>>(
   retry: _retryUnlessPuzzleFailure,
 );
 
+/// 홈의 오늘의 퍼즐 (서버가 날짜마다 고름). 풀이를 시작하거나 제출하면 다시 받는다.
+final todayPuzzleProvider = FutureProvider<TodayPuzzle?>(
+  (ref) async {
+    final repository = ref.watch(attemptRepositoryProvider);
+    final userId = await ref.watch(currentUserProvider.selectAsync((u) => u?.id));
+    return userId == null ? null : repository.todayPuzzle();
+  },
+  retry: _retryUnlessPuzzleFailure,
+);
+
+/// 홈의 연속 학습 일수와 최근 기록. 풀이를 시작하거나 제출하면 다시 받는다.
+final myRecordsProvider = FutureProvider<MyRecords>(
+  (ref) async {
+    final repository = ref.watch(attemptRepositoryProvider);
+    final userId = await ref.watch(currentUserProvider.selectAsync((u) => u?.id));
+    return userId == null ? MyRecords.empty : repository.myRecords();
+  },
+  retry: _retryUnlessPuzzleFailure,
+);
+
+/// 내 풀이 기록이 바뀜 (풀이 시작·제출): 목록 상태와 홈 값을 다시 받게 한다.
+void invalidateMyRecords(Ref ref) {
+  ref.invalidate(myAttemptsProvider);
+  ref.invalidate(todayPuzzleProvider);
+  ref.invalidate(myRecordsProvider);
+}
+
+/// 기기 시계가 서버 시계보다 얼마나 빠른지. 새 풀이를 시작할 때마다 잰다 (서버가 준 시작 시각 ≈ 받은 순간).
+/// 풀이 화면의 시계가 서버 시작 시각에 이만큼 더해 센다. 기기 시계가 틀려도 새로 시작하면 0:00부터 보이게 하려는 것.
+final serverClockOffsetProvider = NotifierProvider<ServerClockOffset, Duration>(ServerClockOffset.new);
+
+class ServerClockOffset extends Notifier<Duration> {
+  ServerClockOffset({this.clock = DateTime.now});
+
+  /// 테스트에서 지금 시각을 고정한다.
+  final DateTime Function() clock;
+
+  @override
+  Duration build() => Duration.zero;
+
+  /// 서버가 방금 정한 시각 [serverNow]를 받았을 때 부른다.
+  void measure(DateTime serverNow) => state = clock().difference(serverNow);
+}
+
 /// 퍼즐 id → 서버 풀이 기록. 풀이 화면을 열 때 시작하고(진행 중이면 이어 풀고), 화면을 떠나면 버린다.
 final attemptProvider = FutureProvider.autoDispose.family<AttemptStart, String>(
   (ref, puzzleId) async {
     final start = await ref.watch(attemptRepositoryProvider).start(puzzleId);
-    if (!start.resumed) ref.invalidate(myAttemptsProvider);
+    if (!start.resumed) {
+      invalidateMyRecords(ref);
+      final startedAt = start.startedAt;
+      if (startedAt != null) ref.read(serverClockOffsetProvider.notifier).measure(startedAt);
+    }
     return start;
   },
   retry: _retryUnlessPuzzleFailure,
@@ -278,7 +326,7 @@ class PlayController extends Notifier<PlaySession> {
       if (!ref.mounted || state.attemptId != attemptId) return;
       state = state.copyWith(submitting: false, result: result);
       ref.invalidate(wrongWordsProvider);
-      ref.invalidate(myAttemptsProvider);
+      invalidateMyRecords(ref);
     } on AttemptFailure catch (e) {
       if (!ref.mounted || state.attemptId != attemptId) return;
       state = state.copyWith(submitting: false);

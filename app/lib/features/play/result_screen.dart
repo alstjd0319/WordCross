@@ -36,7 +36,8 @@ class ResultScreen extends ConsumerStatefulWidget {
 class _ResultScreenState extends ConsumerState<ResultScreen> {
   bool _showSolved = false;
 
-  void _close() => context.go(Routes.puzzles);
+  /// 닫기: 홈의 최근 기록에서 열었으면 그 화면으로, 제출하고 왔으면 퍼즐 목록으로.
+  void _close() => context.canPop() ? context.pop() : context.go(Routes.puzzles);
 
   /// 목록 순서(초급 → 중급 → 고급, 번호순)에서 바로 다음 퍼즐. 마지막이면 null.
   PuzzleSummary? _nextPuzzle(List<PuzzleSummary> all) {

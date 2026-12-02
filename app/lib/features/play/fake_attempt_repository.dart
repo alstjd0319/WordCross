@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../home/home_summary.dart';
 import '../wrong_notes/wrong_word.dart';
 import 'attempt.dart';
 import 'attempt_repository.dart';
@@ -50,6 +51,9 @@ class FakeAttemptRepository implements AttemptRepository {
 
   @override
   Future<List<WrongWord>> wrongWords() async => _wrong.values.toList();
+
+  @override
+  Future<void> deleteWrongWord(int wordId) async => _wrong.removeWhere((_, w) => w.wordId == wordId);
   final _attempts = <int, _Attempt>{};
 
   @override
@@ -65,17 +69,45 @@ class FakeAttemptRepository implements AttemptRepository {
           ),
       ];
 
+  /// 서버의 오늘의 퍼즐 대신 앱 규칙([pickTodayPuzzle])으로 고른다.
+  @override
+  Future<TodayPuzzle> todayPuzzle() async {
+    final pick = pickTodayPuzzle(await _puzzles.listPuzzles(), _now());
+    if (pick == null) return const TodayPuzzle(puzzleId: null);
+    final progress = PuzzleProgress.fromRecords(await myAttempts(), now: _now())[pick.id];
+    return TodayPuzzle(puzzleId: pick.id, progress: progress ?? PuzzleProgress.none);
+  }
+
+  @override
+  Future<MyRecords> myRecords() async {
+    final done = [for (final a in _attempts.values) if (a.result != null && a.finishedAt != null) a]
+      ..sort((x, y) => y.finishedAt!.compareTo(x.finishedAt!));
+    return MyRecords(
+      streakDays: streakDays(await myAttempts(), _now()),
+      recent: [
+        for (final a in done.take(5))
+          RecentRecord(
+            attemptId: a.id,
+            puzzleId: a.puzzleId,
+            level: levelOfPuzzleId(a.puzzleId),
+            score: a.result!.score,
+            finishedAt: a.finishedAt!,
+          ),
+      ],
+    );
+  }
+
   @override
   Future<AttemptStart> start(String puzzleId) async {
     for (final a in _attempts.values) {
       if (a.puzzleId == puzzleId && a.result == null) {
-        return AttemptStart(attemptId: a.id, resumed: true, words: a.words.values.toList());
+        return AttemptStart(attemptId: a.id, resumed: true, words: a.words.values.toList(), startedAt: a.startedAt);
       }
     }
     final puzzle = await _puzzles.fetchPuzzle(puzzleId);
     final a = _Attempt(_attempts.length + 1, puzzleId, {for (final c in puzzle.clues) c.id: c.length});
     _attempts[a.id] = a;
-    return AttemptStart(attemptId: a.id, resumed: false, words: a.words.values.toList());
+    return AttemptStart(attemptId: a.id, resumed: false, words: a.words.values.toList(), startedAt: a.startedAt);
   }
 
   static CheckResult _result(WordProgress w, {required bool correct, required bool counted}) => CheckResult(
