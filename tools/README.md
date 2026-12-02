@@ -160,3 +160,11 @@ Tatoeba 영어 문장 약 200만 개에 나온 횟수로 정한다 (`build_words
 - 교재 파일이 없는 PC(`words.csv` 만)에서는 초급 학습 단어가 133개뿐이라 초급 퍼즐을 만들기 어렵다.
   퍼즐은 교재 파일이 있는 PC에서 만든다.
 - 앱 안의 로컬 모드 샘플(`app/lib/features/play/sample_puzzles.dart`)은 이전 `beg-001` 그대로다.
+
+## 퍼즐 36개 검수 완료 (2026-12-02)
+
+- 36개 모두 `review_puzzle.py --approve` 로 검수 완료 표시 (팀 승인).
+- 실제 DB 는 `puzzles.reviewed/published` 와 퍼즐에 쓰인 단어 865개의 `words.reviewed` 만 바꿨다.
+  격자·단어는 파일과 989칸 모두 같아서 다시 넣지 않았다.
+- `export_sql.py` 가 `puzzle_words` 를 지우고 다시 넣던 것을 고쳤다. 지우면 `attempt_words` 가
+  cascade 로 지워져 풀이 기록이 사라진다. 이제 파일과 달라진 칸만 지우고 새 칸만 넣는다.
