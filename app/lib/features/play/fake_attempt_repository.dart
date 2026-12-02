@@ -51,6 +51,9 @@ class FakeAttemptRepository implements AttemptRepository {
 
   @override
   Future<List<WrongWord>> wrongWords() async => _wrong.values.toList();
+
+  @override
+  Future<void> deleteWrongWord(int wordId) async => _wrong.removeWhere((_, w) => w.wordId == wordId);
   final _attempts = <int, _Attempt>{};
 
   @override
@@ -77,17 +80,18 @@ class FakeAttemptRepository implements AttemptRepository {
 
   @override
   Future<MyRecords> myRecords() async {
-    final records = await myAttempts();
+    final done = [for (final a in _attempts.values) if (a.result != null && a.finishedAt != null) a]
+      ..sort((x, y) => y.finishedAt!.compareTo(x.finishedAt!));
     return MyRecords(
-      streakDays: streakDays(records, _now()),
+      streakDays: streakDays(await myAttempts(), _now()),
       recent: [
-        for (final (i, r) in recentRecords(records, limit: 5).indexed)
+        for (final a in done.take(5))
           RecentRecord(
-            attemptId: i,
-            puzzleId: r.puzzleId,
-            level: levelOfPuzzleId(r.puzzleId),
-            score: r.score,
-            finishedAt: r.finishedAt!,
+            attemptId: a.id,
+            puzzleId: a.puzzleId,
+            level: levelOfPuzzleId(a.puzzleId),
+            score: a.result!.score,
+            finishedAt: a.finishedAt!,
           ),
       ],
     );

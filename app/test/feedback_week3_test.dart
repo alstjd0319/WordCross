@@ -118,6 +118,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('그만 풀까요?'), findsOneWidget);
       expect(find.textContaining('입력하던 글자는 사라져요'), findsOneWidget);
+      expect(find.textContaining('맞힌 단어와 받은 힌트는 저장돼서'), findsOneWidget);
       await tester.tap(find.text('계속 풀기'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('play-close')), findsOneWidget);

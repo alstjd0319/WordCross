@@ -11,6 +11,7 @@ import '../play/attempt.dart';
 import '../play/play_providers.dart';
 import '../play/puzzle.dart';
 import '../play/puzzle_repository.dart';
+import '../play/result_screen.dart';
 import '../puzzles/level_badge.dart';
 import '../wrong_notes/wrong_word.dart';
 import 'home_summary.dart';
@@ -109,13 +110,29 @@ class HomeScreen extends ConsumerWidget {
               else
                 for (final (i, r) in recent.indexed) ...[
                   if (i > 0) const DashedDivider(),
-                  _RecentRow(record: r, now: now),
+                  _RecentRow(record: r, now: now, onTap: () => _openResult(context, ref, r)),
                 ],
             ],
           ),
         ),
       ),
     );
+  }
+}
+
+/// 최근 기록을 누름: 그 풀이의 결과를 다시 연다 (끝낸 기록에 finish_attempt 를 부르면 같은 결과를 준다).
+Future<void> _openResult(BuildContext context, WidgetRef ref, RecentRecord r) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    final result = await ref.read(attemptRepositoryProvider).finish(r.attemptId);
+    if (!context.mounted) return;
+    context.push(Routes.resultPath(r.puzzleId), extra: ResultArgs(puzzleId: r.puzzleId, level: r.level, result: result));
+  } on PuzzleFailure catch (e) {
+    if (!context.mounted) return;
+    if (e.loginExpired) return expireLogin(context, ref);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('결과를 불러오지 못했어요. ${e.message}')));
   }
 }
 
@@ -322,33 +339,41 @@ class _ReviewRow extends StatelessWidget {
   }
 }
 
+/// 최근 기록 한 줄. 누르면 그 결과를 다시 본다.
 class _RecentRow extends StatelessWidget {
-  const _RecentRow({required this.record, required this.now});
+  const _RecentRow({required this.record, required this.now, required this.onTap});
 
   final RecentRecord record;
   final DateTime now;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final level = record.level;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          LevelBadge(level: level, size: 34),
-          const SizedBox(width: 10),
-          Expanded(child: Text(puzzleTitle(record.puzzleId, level), style: V3Text.button.copyWith(fontSize: 16))),
-          Text('${record.score}점', style: V3Text.button.copyWith(fontSize: 16)),
-          const SizedBox(width: 12),
-          SizedBox(
-            width: 44,
-            child: Text(
-              relativeDay(record.finishedAt, now),
-              textAlign: TextAlign.end,
-              style: V3Text.caption.copyWith(fontSize: 12),
+    return InkWell(
+      key: ValueKey('home-recent-${record.attemptId}'),
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            LevelBadge(level: level, size: 34),
+            const SizedBox(width: 10),
+            Expanded(child: Text(puzzleTitle(record.puzzleId, level), style: V3Text.button.copyWith(fontSize: 16))),
+            Text('${record.score}점', style: V3Text.button.copyWith(fontSize: 16)),
+            const SizedBox(width: 12),
+            SizedBox(
+              width: 44,
+              child: Text(
+                relativeDay(record.finishedAt, now),
+                textAlign: TextAlign.end,
+                style: V3Text.caption.copyWith(fontSize: 12),
+              ),
             ),
-          ),
-        ],
+            const Icon(Icons.chevron_right, size: 20, color: V3Colors.cocoaMuted),
+          ],
+        ),
       ),
     );
   }

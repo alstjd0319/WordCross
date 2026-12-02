@@ -1,6 +1,7 @@
 // 4주차: 오답 노트 화면 (Figma v3 4-1).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordcross/features/play/attempt_repository.dart';
 import 'package:wordcross/features/play/fake_attempt_repository.dart';
 import 'package:wordcross/features/play/fake_puzzle_repository.dart';
 import 'package:wordcross/features/play/supabase_attempt_repository.dart';
@@ -11,14 +12,27 @@ import 'fixtures/test_puzzles.dart';
 import 'puzzle_list_test.dart' show openPuzzleTab;
 import 'result_screen_test.dart' show solveSomeAndSubmit;
 
-/// 정해 둔 오답 노트를 돌려주는 저장소.
-class _Stub extends FakeAttemptRepository {
-  _Stub(this.words) : super(FakePuzzleRepository(puzzles: testPuzzles));
+/// 정해 둔 오답 노트를 돌려주는 저장소. 빼기도 받는다.
+class WrongNotesStub extends FakeAttemptRepository {
+  WrongNotesStub(List<WrongWord> words)
+      : words = [...words],
+        super(FakePuzzleRepository(puzzles: testPuzzles));
 
   final List<WrongWord> words;
+  final deleted = <int>[];
+
+  /// 빼기가 실패하게 한다 (연결 끊김).
+  bool failDelete = false;
 
   @override
-  Future<List<WrongWord>> wrongWords() async => words;
+  Future<List<WrongWord>> wrongWords() async => [...words];
+
+  @override
+  Future<void> deleteWrongWord(int wordId) async {
+    if (failDelete) throw AttemptFailure(AttemptError.network);
+    deleted.add(wordId);
+    words.removeWhere((w) => w.wordId == wordId);
+  }
 }
 
 WrongWord ww(String word, {int days = 0, int box = 1, int wrong = 1, bool mastered = false, String? meaning}) => WrongWord(
@@ -33,11 +47,12 @@ WrongWord ww(String word, {int days = 0, int box = 1, int wrong = 1, bool master
       nextReviewAt: DateTime.now().add(Duration(days: days, minutes: days == 0 ? -1 : 0)),
     );
 
-Future<void> openWrongNotes(WidgetTester tester, List<WrongWord> words) async {
-  final repo = _Stub(words);
+Future<WrongNotesStub> openWrongNotes(WidgetTester tester, List<WrongWord> words) async {
+  final repo = WrongNotesStub(words);
   await openPuzzleTab(tester, FakePuzzleRepository(puzzles: testPuzzles), attempts: repo);
   await tester.tap(find.text('오답 노트').last);
   await tester.pumpAndSettle();
+  return repo;
 }
 
 void main() {
@@ -137,6 +152,41 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Definition of LEASE'), findsOneWidget);
       expect(find.text('We use the LEASE here.'), findsOneWidget);
+    });
+
+    testWidgets('펼친 단어는 먼저 묻고 오답 노트에서 뺄 수 있다', (tester) async {
+      final repo = await openWrongNotes(tester, [ww('LEASE'), ww('MERGE')]);
+      expect(find.byKey(const ValueKey('wrong-delete-LEASE')), findsNothing); // 펼쳐야 보인다
+      await tester.tap(find.byKey(const ValueKey('wrong-LEASE')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('wrong-delete-LEASE')));
+      await tester.pumpAndSettle();
+      expect(find.text('LEASE를 뺄까요?'), findsOneWidget);
+      await tester.tap(find.text('그대로 두기'));
+      await tester.pumpAndSettle();
+      expect(repo.deleted, isEmpty);
+
+      await tester.tap(find.byKey(const ValueKey('wrong-delete-LEASE')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('빼기'));
+      await tester.pumpAndSettle();
+      expect(repo.deleted, ['LEASE'.hashCode]);
+      expect(find.byKey(const ValueKey('wrong-LEASE')), findsNothing);
+      expect(find.byKey(const ValueKey('wrong-MERGE')), findsOneWidget);
+      expect(find.text('LEASE를 오답 노트에서 뺐어요.'), findsOneWidget);
+    });
+
+    testWidgets('빼지 못하면 알리고 단어는 그대로다', (tester) async {
+      final repo = await openWrongNotes(tester, [ww('LEASE')]);
+      repo.failDelete = true;
+      await tester.tap(find.byKey(const ValueKey('wrong-LEASE')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('wrong-delete-LEASE')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('빼기'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('빼지 못했어요.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('wrong-LEASE')), findsOneWidget);
     });
 
     testWidgets('틀린 단어가 없으면 안내를 보여 준다', (tester) async {

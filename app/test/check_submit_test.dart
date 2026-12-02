@@ -66,6 +66,9 @@ class FlakyAttempts implements AttemptRepository {
   Future<List<WrongWord>> wrongWords() => inner.wrongWords();
 
   @override
+  Future<void> deleteWrongWord(int wordId) => inner.deleteWrongWord(wordId);
+
+  @override
   Future<LetterHint> revealLetter({required int attemptId, required int clueId, required String requestId, int? index}) async {
     requestIds.add(requestId);
     hintIndexes.add(index);

@@ -12,6 +12,7 @@ import 'package:wordcross/features/play/fake_attempt_repository.dart';
 import 'package:wordcross/features/play/fake_puzzle_repository.dart';
 import 'package:wordcross/features/play/play_providers.dart';
 import 'package:wordcross/features/play/puzzle.dart';
+import 'package:wordcross/features/play/result_screen.dart';
 import 'package:wordcross/features/puzzles/puzzle_detail_screen.dart';
 import 'package:wordcross/features/puzzles/puzzle_list_screen.dart';
 import 'package:wordcross/features/wrong_notes/wrong_notes_screen.dart';
@@ -182,6 +183,45 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('home-today-start')));
       await tester.pumpAndSettle();
       expect(find.byType(PuzzleDetailScreen), findsNothing);
+    });
+
+    testWidgets('최근 기록을 누르면 그 결과를 다시 보고, 닫으면 홈으로 돌아온다', (tester) async {
+      final puzzles = FakePuzzleRepository();
+      final repo = FakeAttemptRepository(puzzles);
+      final a = await repo.start('beg-002');
+      await repo.finish(a.attemptId);
+      await openHome(tester, attempts: repo);
+      final row = find.byKey(ValueKey('home-recent-${a.attemptId}'));
+      // 아래 메뉴에 가리지 않게 끝까지 내린다.
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -800));
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.byType(ResultScreen), findsOneWidget);
+      expect(find.text('초급 #002'), findsOneWidget);
+      await tester.tap(find.byTooltip('닫기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ResultScreen), findsNothing);
+      expect(find.text('오늘도 한 판 풀어 볼까요?'), findsOneWidget);
+    });
+
+    testWidgets('결과를 못 불러오면 알린다', (tester) async {
+      final puzzles = FakePuzzleRepository();
+      await openHome(
+        tester,
+        puzzles: puzzles,
+        attempts: ServerHome(puzzles, records: MyRecords(streakDays: 1, recent: [
+          RecentRecord(attemptId: 404, puzzleId: 'beg-001', level: 'beginner', score: 100, finishedAt: DateTime.now()),
+        ])),
+      );
+      final row = find.byKey(const ValueKey('home-recent-404'));
+      // 아래 메뉴에 가리지 않게 끝까지 내린다.
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -800));
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.byType(ResultScreen), findsNothing);
+      expect(find.textContaining('결과를 불러오지 못했어요.'), findsOneWidget);
     });
 
     testWidgets('복습 줄은 오답 노트로 간다', (tester) async {

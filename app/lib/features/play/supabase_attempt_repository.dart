@@ -11,14 +11,20 @@ typedef RpcCall = Future<Object?> Function(String function, Map<String, dynamic>
 /// 내 `attempts` 행 읽기. 테스트에서는 가짜 행을 넣는다.
 typedef AttemptRowsQuery = Future<List<Map<String, dynamic>>> Function();
 
+/// 내 `wrong_words` 행 하나 지우기 (`delete().eq('word_id', id)`).
+typedef WrongWordDelete = Future<void> Function(int wordId);
+
 /// start_attempt · check_word · finish_attempt RPC (`supabase/README.md`).
 class SupabaseAttemptRepository implements AttemptRepository {
-  SupabaseAttemptRepository(this._rpc, {this.timeout = const Duration(seconds: 15), this.rows});
+  SupabaseAttemptRepository(this._rpc, {this.timeout = const Duration(seconds: 15), this.rows, this.deleteWrong});
 
   final RpcCall _rpc;
 
   /// 내 풀이 기록 행 읽기. 없으면 퍼즐 목록에 상태를 보여 주지 않는다.
   final AttemptRowsQuery? rows;
+
+  /// 오답 노트 단어 지우기. 없으면 지울 수 없다고 알린다.
+  final WrongWordDelete? deleteWrong;
 
   /// 이 시간 안에 응답이 없으면 연결 실패로 본다. 요청 번호가 있어 다시 보내도 안전하다.
   final Duration timeout;
@@ -76,6 +82,19 @@ class SupabaseAttemptRepository implements AttemptRepository {
   @override
   Future<AttemptResult> finish(int attemptId) =>
       _call('finish_attempt', {'p_attempt_id': attemptId}, AttemptResult.fromJson);
+
+  @override
+  Future<void> deleteWrongWord(int wordId) async {
+    final delete = deleteWrong;
+    if (delete == null) throw AttemptFailure(AttemptError.notReady);
+    try {
+      await delete(wordId).timeout(timeout);
+    } on PostgrestException catch (e) {
+      throw AttemptFailure(_errorOf(e));
+    } catch (_) {
+      throw AttemptFailure(AttemptError.network);
+    }
+  }
 
   @override
   Future<TodayPuzzle> todayPuzzle() => _call('get_today_puzzle', const {}, TodayPuzzle.fromJson);
