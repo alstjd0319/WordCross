@@ -80,7 +80,7 @@ select public.t_raises($q$select public.reveal_letter($q$ || :aid || ', ' || :br
 
 select public.reveal_letter(:aid, :gym, null, 'aaaaaaaa-1111-2222-3333-444444444444') as r \gset
 select public.reveal_letter(:aid, :gym, null, 'aaaaaaaa-1111-2222-3333-444444444444') as r2 \gset
-select public.t_ok(:'r'::jsonb = :'r2'::jsonb and (:'r2'::jsonb ->> 'letter_hints')::int = 1,
+select public.t_ok((:'r'::jsonb - 'server_now' - 'elapsed_sec') = (:'r2'::jsonb - 'server_now' - 'elapsed_sec') and (:'r2'::jsonb ->> 'letter_hints')::int = 1,
                    '같은 요청을 다시 보내면 한 번만 씀');
 select public.t_ok((:'r'::jsonb ->> 'index')::int = 0 and :'r'::jsonb ->> 'letter' = 'G',
                    'GYM 첫 칸 G: 교차하는 BAGGAGE 에서 그 칸(G)은 아직 모르는 칸');
