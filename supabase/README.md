@@ -83,6 +83,21 @@ supabase db push              # migrations/ 를 실제 프로젝트에 반영
    기준은 빈칸이 아니라 **맞힌 것으로 확정되지 않은 단어**다. 칸을 다 채웠어도 "확인"을 누르지 않았거나 틀린 단어는 0점이고
    제출은 되돌릴 수 없어서, 확인을 깜빡한 단어도 알려 준다 (n = 못 맞힌 단어 수).
 
+### 실시간 점수·서버 시각 (풀이 중 응답 공통)
+
+`start_attempt` · `check_word` · `reveal_letter` · `reveal_word` 응답에는 아래 값이 함께 온다.
+
+```json
+{"total_score": 270, "max_score": 1900, "solved_count": 3, "word_count": 19,
+ "server_now": "2026-12-07T05:10:12Z", "elapsed_sec": 412}
+```
+
+- `total_score`: 지금까지 점수 (맞힌 단어 점수 합). 응답마다 새로 계산하므로 화면 점수를 이 값으로 바꾸면 됨
+- `solved_count` / `word_count`: 맞힌 단어 수(공개 제외) / 전체 단어 수 → 진행 게이지
+- `server_now`, `elapsed_sec`: 서버 기준 지금 시각과 시작 후 지난 초. 기기 시계가 틀려도 풀이 시계를 맞출 수 있음
+  (이어 풀기 포함). 예: 화면 시계 = `elapsed_sec` + 응답을 받은 뒤 흐른 시간
+- 같은 `p_request_id` 로 다시 보내 이전 결과를 받을 때도 이 값들은 그때 새로 계산됨
+
 ### `start_attempt` 반환
 
 ```json
