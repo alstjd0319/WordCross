@@ -37,9 +37,10 @@ supabase db push              # migrations/ 를 실제 프로젝트에 반영
 | `puzzle_words` | 퍼즐 속 단어 번호·방향·위치·길이 | **직접 읽기 불가** |
 | `attempts` | 풀이 기록, 점수 | 본인 행 읽기 (만들기·고치기는 RPC로만) |
 | `attempt_words` | 단어별 시도 횟수, 글자 힌트, 정답 공개 | 본인 기록 읽기 |
-| `wrong_words` | 오답 횟수, 복습 상자(1·2), 다음 복습일, 숙달 | 본인 행 읽기·수정·삭제 (넣기는 제출 때 자동) |
+| `wrong_words` | 오답 횟수, 복습 상자(1·2), 다음 복습일, 숙달 | 본인 행 읽기·삭제 (넣기는 제출 때 자동, 상자·숙달은 `review_word` 로만) |
+| `review_logs` | 복습 카드 결과 (알았음·몰랐음, 상자 이동) | 본인 행 읽기 (쓰기는 `review_word`) |
 
-풀이 기록·점수·오답 노트 추가는 앱이 직접 쓰지 못하고 아래 RPC(security definer)만 씁니다.
+풀이 기록·점수·오답 노트 추가·복습 상자 이동은 앱이 직접 쓰지 못하고 아래 RPC(security definer)만 씁니다.
 
 ## RPC (앱에서 `supabase.rpc(...)`)
 
@@ -56,6 +57,9 @@ supabase db push              # migrations/ 를 실제 프로젝트에 반영
 | `get_wrong_words()` | 오답 노트 목록 (철자·뜻·정의·예문·복습 상태) |
 | `get_today_puzzle()` | 오늘의 퍼즐 (초급·중급, 날짜마다 하나) 과 내 상태 |
 | `get_my_records()` | 퍼즐별 최고 점수·풀이 수, 최근 기록 5개, 연속 학습 일수 |
+| `get_review_cards(p_limit?)` | 오늘 복습할 카드 (복습 날짜가 된 오답 노트 단어, 기본 20개) |
+| `review_word(p_word_id, p_known, p_request_id?)` | 복습 카드 "알았음"(true) / "몰랐음"(false): Leitner 상자 이동 |
+| `get_my_stats()` | 마이페이지 통계: 풀이 수·정답률·누적 시간·난이도별 현황·오답 노트·복습 횟수 |
 | `delete_my_account()` | 계정 삭제. 관련 데이터도 함께 지워짐 |
 
 `get_puzzle` 반환 예:
@@ -179,6 +183,53 @@ supabase db push              # migrations/ 를 실제 프로젝트에 반영
 - `recent[]` 는 최근 끝낸 5개. 눌러서 결과를 다시 보려면 `finish_attempt(attempt_id)`
 - `streak_days`: 퍼즐을 하나 이상 끝낸 날이 이어진 일수(한국 시간). 오늘 아직 안 풀었어도 어제까지 이어졌으면 유지
 
+### `get_review_cards` 반환 (복습 카드)
+
+```json
+{"due_count": 7, "next_review_at": "2026-12-08T11:00:00+00:00",
+ "cards": [{"word_id": 31, "word": "BUDGET", "level": "beginner", "pos": "n",
+            "meaning_ko": "예산", "definition_en": "a plan for spending money",
+            "example": "We are over budget.", "example_blank": "We are over _____.",
+            "box": 1, "wrong_count": 2, "next_review_at": "..."}]}
+```
+
+- `cards[]`: 복습 날짜가 된(숙달 아닌) 단어를 오래 기다린 순으로, `p_limit` 개(1~100, 기본 20)
+- `due_count`: 지금 복습할 단어 전체 수 (홈의 "복습할 단어 n개"에도 쓸 수 있음)
+- `next_review_at`: 아직 날짜가 안 된 단어 중 가장 이른 복습 시각. 복습 알림 예약용 (없으면 `null`)
+
+### `review_word` 반환 (복습 결과)
+
+```json
+{"word_id": 31, "known": true, "counted": true, "box": 2, "mastered": false,
+ "next_review_at": "...", "due_left": 6}
+```
+
+| 지금 상자 | "알았음" | "몰랐음" |
+|---|---|---|
+| 1번 | 2번 상자, 3일 뒤 | 1번 상자, 1일 뒤 |
+| 2번 | 숙달 (복습·알림 대상에서 빠짐) | 1번 상자, 1일 뒤 |
+
+- 복습 날짜 전 단어에 "알았음"은 상자를 옮기지 않음 (`counted: false`). 미리 눌러 숙달되는 것을 막음
+- 숙달한 단어도 퍼즐에서 다시 틀리면 제출 때 1번 상자로 돌아감 (`finish_attempt`)
+- `p_request_id` 를 붙이면 같은 요청을 다시 보내도 한 번만 처리
+- `due_left`: 이 결과 뒤 남은 복습 카드 수
+
+### `get_my_stats` 반환 (마이페이지 통계)
+
+```json
+{"plays": 12, "puzzles_cleared": 8, "words_total": 214, "words_correct": 180, "accuracy": 0.841,
+ "total_time_sec": 5230, "best_score": 1880,
+ "levels": [{"level": "beginner", "puzzles": 12, "cleared": 6, "plays": 9, "accuracy": 0.9, "best_score": 1880},
+            {"level": "intermediate", "puzzles": 12, "cleared": 2, "plays": 3, "accuracy": 0.7, "best_score": 1400},
+            {"level": "advanced", "puzzles": 12, "cleared": 0, "plays": 0, "accuracy": 0, "best_score": null}],
+ "wrong_notes": {"total": 40, "due": 7, "box1": 20, "box2": 12, "mastered": 8},
+ "reviews": {"total": 55, "today": 9, "known": 41}}
+```
+
+- 끝낸 풀이만 셈 (진행 중·포기 제외). `accuracy` = 맞힌 단어 / 전체 단어 (공개한 단어는 맞힘 아님)
+- `levels` 는 초급·중급·고급 3개 항상. `puzzles` 는 공개된 퍼즐 수, `cleared` 는 한 번 이상 끝낸 퍼즐 수
+- `reviews.today` 는 한국 시간 기준. 같은 `p_request_id` 로 다시 보낸 요청은 세지 않음
+
 ### 오류 (예외 메시지 → 앱 문구 예)
 
 | 메시지 | 언제 | 앱에서 |
@@ -194,6 +245,9 @@ supabase db push              # migrations/ 를 실제 프로젝트에 반영
 | `hint_limit` | 그 단어의 글자 힌트 2회를 다 씀 | "글자 힌트를 다 썼어요." |
 | `letter_known` / `invalid_index` | 이미 아는 칸·단어 밖 칸을 골라 글자 힌트 (힌트 안 씀) | 칸을 안 보내면 서버가 고름 |
 | `no_hidden_letters` | 모르는 칸이 남지 않음 (힌트 안 씀) | "이미 모든 글자를 알고 있어요." |
+| `not_in_wrong_notes` | 오답 노트에 없는 단어(뺐거나 남의 단어)를 복습 | 카드 목록을 다시 받기 |
+| `already_mastered` | 이미 숙달한 단어를 복습 | 카드 넘기기 |
+| `invalid_answer` | `p_known` 없이 보냄 | (앱 버그) |
 
 ### 점수 규칙 (기획서 4장)
 
