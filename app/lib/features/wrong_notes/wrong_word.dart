@@ -22,6 +22,7 @@ class WrongWord {
     this.wrongCount = 1,
     this.box = 1,
     this.mastered = false,
+    this.due,
   });
 
   factory WrongWord.fromJson(Map<String, dynamic> j) => WrongWord(
@@ -34,6 +35,7 @@ class WrongWord {
         box: _int(j['box'], 1),
         nextReviewAt: DateTime.parse(j['next_review_at'] as String),
         mastered: j['mastered'] == true,
+        due: j['due'] as bool?,
       );
 
   final int wordId;
@@ -50,9 +52,13 @@ class WrongWord {
   final DateTime nextReviewAt;
   final bool mastered;
 
+  /// 서버가 계산한 "지금 복습할 차례인지" (`get_wrong_words`의 `due`). 기기 시계가 틀려도 맞다.
+  /// 없으면(로컬 모드) [nextReviewAt]과 지금 시각으로 계산한다.
+  final bool? due;
+
   ReviewStatus statusAt(DateTime now) => mastered
       ? ReviewStatus.mastered
-      : !nextReviewAt.isAfter(now)
+      : (due ?? !nextReviewAt.isAfter(now))
           ? ReviewStatus.due
           : ReviewStatus.upcoming;
 

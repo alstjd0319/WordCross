@@ -5,11 +5,63 @@ import 'dart:math';
 
 int _int(Object? v, [int fallback = 0]) => (v as num?)?.toInt() ?? fallback;
 
+/// 천 단위 쉼표. 예: 1900 → 1,900
+String commaNumber(int v) {
+  final s = v.abs().toString();
+  final b = StringBuffer(v < 0 ? '-' : '');
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+    b.write(s[i]);
+  }
+  return b.toString();
+}
+
 /// 초를 시계 모양으로. 예: 0:07, 11:42, 1:05:09
 String clockLabel(int seconds) {
   final h = seconds ~/ 3600, m = seconds % 3600 ~/ 60, s = seconds % 60;
   String two(int v) => v.toString().padLeft(2, '0');
   return h > 0 ? '$h:${two(m)}:${two(s)}' : '$m:${two(s)}';
+}
+
+/// 풀이 중 응답(start_attempt · check_word · reveal_letter · reveal_word)에 함께 오는 실시간 값
+/// (`supabase/README.md` '실시간 점수·서버 시각'). 서버가 응답마다 새로 계산한다.
+class LiveStats {
+  const LiveStats({
+    required this.totalScore,
+    required this.maxScore,
+    required this.solvedCount,
+    required this.wordCount,
+    this.serverNow,
+    this.elapsedSec,
+  });
+
+  /// 값이 없는 응답(로컬 모드, 옛 서버)이면 null.
+  static LiveStats? maybeFromJson(Map<String, dynamic> j) {
+    if (j['total_score'] == null) return null;
+    final now = DateTime.tryParse(j['server_now'] as String? ?? '');
+    return LiveStats(
+      totalScore: _int(j['total_score']),
+      maxScore: _int(j['max_score']),
+      solvedCount: _int(j['solved_count']),
+      wordCount: _int(j['word_count']),
+      serverNow: now,
+      elapsedSec: (j['elapsed_sec'] as num?)?.toInt(),
+    );
+  }
+
+  /// 지금까지 점수 (맞힌 단어 점수의 합) / 만점.
+  final int totalScore;
+  final int maxScore;
+
+  /// 맞힌 단어 수(공개 제외) / 전체 단어 수.
+  final int solvedCount;
+  final int wordCount;
+
+  /// 서버 기준 지금 시각. 기기 시계가 틀려도 풀이 시계를 맞출 수 있다.
+  final DateTime? serverNow;
+
+  /// 풀이를 시작한 뒤 지난 초 (서버 기준, 이어 풀기 포함).
+  final int? elapsedSec;
 }
 
 /// 단어 하나의 풀이 상태. 정답 철자([answer])는 맞혔거나 공개한 단어에만 들어 있다.
@@ -109,22 +161,24 @@ class WordProgress {
 
 /// reveal_letter 결과: 단어 안의 위치와 그 글자, 지금까지 쓴 글자 힌트 수.
 class LetterHint {
-  const LetterHint({required this.index, required this.letter, required this.letterHints});
+  const LetterHint({required this.index, required this.letter, required this.letterHints, this.live});
 
   factory LetterHint.fromJson(Map<String, dynamic> j) => LetterHint(
         index: (j['index'] as num).toInt(),
         letter: (j['letter'] as String).toUpperCase(),
         letterHints: _int(j['letter_hints'], 1),
+        live: LiveStats.maybeFromJson(j),
       );
 
   final int index;
   final String letter;
   final int letterHints;
+  final LiveStats? live;
 }
 
 /// start_attempt 결과. [resumed]면 진행 중이던 기록을 이어 푼다.
 class AttemptStart {
-  const AttemptStart({required this.attemptId, required this.resumed, required this.words, this.startedAt});
+  const AttemptStart({required this.attemptId, required this.resumed, required this.words, this.startedAt, this.live});
 
   factory AttemptStart.fromJson(Map<String, dynamic> j) => AttemptStart(
         attemptId: (j['attempt_id'] as num).toInt(),
@@ -133,7 +187,11 @@ class AttemptStart {
         words: [
           for (final w in (j['words'] as List? ?? const []).cast<Map>()) WordProgress.fromJson(w.cast<String, dynamic>()),
         ],
+        live: LiveStats.maybeFromJson(j),
       );
+
+  /// 지금까지 점수·서버 시각 (서버만 준다).
+  final LiveStats? live;
 
   final int attemptId;
   final bool resumed;
@@ -154,6 +212,7 @@ class CheckResult {
     required this.score,
     required this.counted,
     this.answer,
+    this.live,
   });
 
   factory CheckResult.fromJson(Map<String, dynamic> j) => CheckResult(
@@ -165,8 +224,10 @@ class CheckResult {
         score: _int(j['score']),
         counted: j['counted'] != false,
         answer: j['answer'] as String?,
+        live: LiveStats.maybeFromJson(j),
       );
 
+  final LiveStats? live;
   final bool correct;
   final bool solved;
   final bool revealed;

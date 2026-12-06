@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/theme.dart';
 import '../play_session.dart';
 import '../play_state.dart';
+import '../puzzle.dart';
 import 'grid_spotlight.dart';
 import 'hint_bubble.dart';
 import 'puzzle_grid.dart';
@@ -35,6 +36,8 @@ class ZoomableGrid extends StatefulWidget {
     this.wrongTick = 0,
     this.wrongClueId,
     this.onDeselect,
+    this.topBar,
+    this.topBarHeight = 0,
   });
 
   final PlayState state;
@@ -53,6 +56,11 @@ class ZoomableGrid extends StatefulWidget {
 
   /// 격자 주변 빈 곳이나 검은 칸을 누름: 단어 선택 해제 (docs/changes/word-selection.md).
   final VoidCallback? onDeselect;
+
+  /// 격자 위 빈 곳의 세로 가운데에 놓을 것 (풀이 화면의 진행 게이지). 높이는 [topBarHeight].
+  /// 빈 곳이 좁으면(큰 퍼즐·작은 화면) 격자 위에 따로 자리를 만들어 놓는다. 확대하면 격자를 가리지 않게 숨긴다.
+  final Widget? topBar;
+  final double topBarHeight;
 
   static const zoomButtonKey = ValueKey('grid-zoom');
 
@@ -254,63 +262,19 @@ class ZoomableGridState extends State<ZoomableGrid> with TickerProviderStateMixi
       children: [
         Expanded(
           child: LayoutBuilder(
-            builder: (context, box) {
-              _viewport = box.biggest;
-              _cell = PuzzleGrid.cellSizeFor(_viewport, puzzle.rows, puzzle.cols);
-              return Stack(
-                fit: StackFit.expand,
+            builder: (context, outer) {
+              // 격자 위 빈 곳이 게이지보다 좁으면(큰 퍼즐·작은 화면) 격자 위에 따로 자리를 둔다.
+              final bar = widget.topBar;
+              final need = widget.topBarHeight + 8;
+              final fullCell = PuzzleGrid.cellSizeFor(outer.biggest, puzzle.rows, puzzle.cols);
+              final reserve = bar != null && (outer.maxHeight - fullCell * puzzle.rows) / 2 < need;
+              final grid = _gridArea(puzzle, overlayBar: reserve ? null : bar);
+              if (!reserve) return grid;
+              return Column(
                 children: [
-                  ClipRect(
-                    child: InteractiveViewer(
-                      transformationController: _controller,
-                      minScale: 1,
-                      maxScale: _maxScale,
-                      // 확대하지 않았을 때 끌어도 격자가 밀리지 않게 한다.
-                      panEnabled: isZoomed,
-                      onInteractionStart: (_) => _anim.stop(),
-                      // 격자 둘레 빈 곳을 누르면 스포트라이트를 끈다 (칸은 각자 눌림을 먼저 받는다).
-                      child: GestureDetector(
-                        key: const ValueKey('grid-blank'),
-                        behavior: HitTestBehavior.opaque,
-                        onTap: _unfocus,
-                        child: Center(
-                          child: SizedBox(
-                            width: _cell * puzzle.cols,
-                            height: _cell * puzzle.rows,
-                            child: Stack(
-                              children: [
-                                PuzzleGrid(
-                                  state: widget.state,
-                                  onTapCell: _tapCell,
-                                  errorCells: _errorCells(),
-                                  shake: _shake,
-                                ),
-                                // 고른 단어만 밝게: 나머지 격자는 어둡게·살짝 흐리게 (격자와 같이 확대·이동한다)
-                                Positioned.fill(
-                                  child: GridSpotlight(hole: _spotlightHole(), radius: _cell * 0.24),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  // 확대·이동하는 동안에도 말풍선이 단어를 따라간다.
-                  if (_bubbleOpen && widget.state.currentClue != null)
-                    AnimatedBuilder(
-                      animation: _controller,
-                      builder: (context, _) {
-                        final word = _visibleWord();
-                        if (word == null) return const SizedBox.shrink();
-                        return HintBubble(
-                          state: widget.state,
-                          word: word,
-                          onCycleHint: widget.onCycleHint,
-                          onClose: () => setState(() => _bubbleOpen = false),
-                        );
-                      },
-                    ),
+                  // 예전 게이지 자리(위아래 여백 포함)와 같은 높이라 격자 크기가 줄지 않는다.
+                  SizedBox(height: widget.topBarHeight, child: bar),
+                  Expanded(child: grid),
                 ],
               );
             },
@@ -375,6 +339,87 @@ class ZoomableGridState extends State<ZoomableGrid> with TickerProviderStateMixi
       ],
     );
   }
+
+  /// 격자 자리: 확대·이동하는 격자, 진행 게이지([overlayBar]), 힌트 말풍선.
+  Widget _gridArea(PuzzleData puzzle, {Widget? overlayBar}) => LayoutBuilder(
+        builder: (context, box) {
+          _viewport = box.biggest;
+          _cell = PuzzleGrid.cellSizeFor(_viewport, puzzle.rows, puzzle.cols);
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              ClipRect(
+                child: InteractiveViewer(
+                  transformationController: _controller,
+                  minScale: 1,
+                  maxScale: _maxScale,
+                  // 확대하지 않았을 때 끌어도 격자가 밀리지 않게 한다.
+                  panEnabled: isZoomed,
+                  onInteractionStart: (_) => _anim.stop(),
+                  // 격자 둘레 빈 곳을 누르면 스포트라이트를 끈다 (칸은 각자 눌림을 먼저 받는다).
+                  child: GestureDetector(
+                    key: const ValueKey('grid-blank'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _unfocus,
+                    child: Center(
+                      child: SizedBox(
+                        width: _cell * puzzle.cols,
+                        height: _cell * puzzle.rows,
+                        child: Stack(
+                          children: [
+                            PuzzleGrid(
+                              state: widget.state,
+                              onTapCell: _tapCell,
+                              errorCells: _errorCells(),
+                              shake: _shake,
+                            ),
+                            // 고른 단어만 밝게: 나머지 격자는 어둡게·살짝 흐리게 (격자와 같이 확대·이동한다)
+                            Positioned.fill(
+                              child: GridSpotlight(hole: _spotlightHole(), radius: _cell * 0.24),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              // 진행 게이지: 격자 위 빈 곳의 세로 가운데, 격자 폭에 맞춰. 확대하면 격자를 가리지 않게 숨긴다.
+            if (overlayBar != null)
+              Positioned(
+                left: _gridOrigin.dx,
+                width: _cell * puzzle.cols,
+                top: math.max(0, (_gridOrigin.dy - widget.topBarHeight) / 2),
+                height: widget.topBarHeight,
+                child: IgnorePointer(
+                  ignoring: isZoomed,
+                  child: AnimatedOpacity(opacity: isZoomed ? 0 : 1, duration: const Duration(milliseconds: 150), child: overlayBar),
+                ),
+              ),
+            // 확대·이동하는 동안에도 말풍선이 단어를 따라간다.
+              if (_bubbleOpen && widget.state.currentClue != null)
+                AnimatedBuilder(
+                  animation: _controller,
+                  builder: (context, _) {
+                    final word = _visibleWord();
+                    if (word == null) return const SizedBox.shrink();
+                    return HintBubble(
+                      state: widget.state,
+                      word: word,
+                      onCycleHint: widget.onCycleHint,
+                      // ✕로 힌트를 닫으면 단어 선택도 풀어 격자 전체를 보여 준다 (교수님 5주차 피드백).
+                      // 어두운 막과 강조만 남아 있으면 아직 고른 상태로 보인다.
+                      onClose: () {
+                        setState(() => _bubbleOpen = false);
+                        _unfocus();
+                      },
+                    );
+                  },
+                ),
+            ],
+          );
+        },
+      );
 }
 
 /// 격자 아래 한 줄: 평소에는 사용법, 안내가 있으면 안내.

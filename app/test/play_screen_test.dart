@@ -421,18 +421,19 @@ void main() {
       expect(hintText('나뭇가지, 가지'), findsOneWidget);
     });
 
-    testWidgets('✕로 닫으면 격자 전체가 보이고, 글자를 넣는 동안에는 닫힌 채로 있다', (tester) async {
+    testWidgets('✕로 닫으면 단어 선택도 풀리고, 글자를 치면 그 단어가 다시 골라진다', (tester) async {
       await pumpLoggedIn(tester);
       await openSample(tester);
       expect(bubble, findsOneWidget);
       await tester.tap(find.byKey(HintBubble.closeKey));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(bubble, findsNothing);
+      expect(board(tester).currentClue, isNull); // 어두운 막과 강조도 꺼진다
 
       await tester.tap(find.byKey(LetterKeyboard.letterKey('B')));
       await tester.pump();
       expect(cellText(0, 0, 'B'), findsOneWidget);
-      expect(bubble, findsNothing);
+      expect(board(tester).currentClue?.no, 1);
     });
 
     testWidgets('떠 있는 동안 글자를 넣어도 그대로 떠 있다', (tester) async {
@@ -452,11 +453,12 @@ void main() {
       await tester.pump();
       expect(hintText('쇼핑 센터'), findsOneWidget);
 
+      // ✕는 선택도 푼다. 선택이 없을 때 이전·다음은 마지막으로 골랐던 단어(4가로)를 다시 고른다.
       await tester.tap(find.byKey(HintBubble.closeKey));
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('clue-prev')));
       await tester.pump();
-      expect(hintText('나뭇가지, 가지'), findsOneWidget);
+      expect(hintText('쇼핑 센터'), findsOneWidget);
     });
 
     testWidgets('닫은 뒤 지금 칸을 누르면 방향은 그대로 두고 다시 뜨고, 한 번 더 누르면 방향이 바뀐다', (tester) async {

@@ -176,15 +176,6 @@ class _Header extends StatelessWidget {
 }
 
 /// 예: 2500 → 2,500
-String _comma(int v) {
-  final s = v.abs().toString();
-  final b = StringBuffer(v < 0 ? '-' : '');
-  for (var i = 0; i < s.length; i++) {
-    if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
-    b.write(s[i]);
-  }
-  return b.toString();
-}
 
 /// 큰 점수: 복숭아색 글자 + 갈색 테두리 + 아래 그림자.
 class _Score extends StatelessWidget {
@@ -196,7 +187,7 @@ class _Score extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final big = V3Text.word(58, weight: FontWeight.w700);
-    final label = _comma(score);
+    final label = commaNumber(score);
     return Semantics(
       label: '$score점 / $maxScore점',
       excludeSemantics: true,
@@ -227,7 +218,7 @@ class _Score extends StatelessWidget {
               ],
             ),
             const SizedBox(width: 8),
-            Text('/ ${_comma(maxScore)}점', style: V3Text.button.copyWith(fontSize: 17, color: V3Colors.cocoaMuted)),
+            Text('/ ${commaNumber(maxScore)}점', style: V3Text.button.copyWith(fontSize: 17, color: V3Colors.cocoaMuted)),
           ],
         ),
       ),

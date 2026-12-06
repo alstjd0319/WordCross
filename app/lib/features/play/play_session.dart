@@ -36,6 +36,7 @@ class PlaySession {
     this.end,
     this.wrongTick = 0,
     this.wrongClueId,
+    this.live,
   });
 
   final PlayState board;
@@ -55,6 +56,15 @@ class PlaySession {
   /// 확인해서 틀릴 때마다 1씩 오른다. 화면은 이 값이 바뀌면 [wrongClueId] 단어 칸을 빨갛게 흔든다.
   final int wrongTick;
   final int? wrongClueId;
+
+  /// 마지막 응답의 실시간 값 (서버만 준다). 없으면 격자 상태로 계산한다.
+  final LiveStats? live;
+
+  /// 지금까지 점수 (교수님 5주차 피드백: 실시간으로 점수 확인).
+  int get score => live?.totalScore ?? board.totalScore;
+
+  /// 만점 (단어 수 × 100).
+  int get maxScore => live?.maxScore ?? board.puzzle.clues.length * 100;
 
   bool get busy => checking || submitting || result != null || end != null;
 
@@ -91,6 +101,7 @@ class PlaySession {
     AttemptResult? result,
     SessionEnd? end,
     int? wrongClueId,
+    LiveStats? Function()? live,
   }) =>
       PlaySession(
         board: board ?? this.board,
@@ -102,5 +113,6 @@ class PlaySession {
         end: end ?? this.end,
         wrongTick: wrongClueId == null ? wrongTick : wrongTick + 1,
         wrongClueId: wrongClueId ?? this.wrongClueId,
+        live: live == null ? this.live : live(),
       );
 }

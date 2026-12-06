@@ -122,6 +122,12 @@ class PlayState {
 
   WordProgress progressOf(Clue clue) => progress[clue.id] ?? WordProgress(clueId: clue.id);
 
+  /// 지금까지 점수: 맞힌 단어의 점수 합 (단어 점수는 서버가 준 값). 서버의 total_score 와 같은 계산.
+  int get totalScore => puzzle.clues.fold(0, (sum, c) {
+        final p = progressOf(c);
+        return p.solved ? sum + p.score : sum;
+      });
+
   /// 맞혔거나 정답을 공개한 단어 수.
   int get doneWordCount => puzzle.clues.where((c) => progressOf(c).done).length;
 

@@ -34,6 +34,10 @@ abstract final class V3Colors {
 
   /// 보조 글자. 크림 배경과 대비 약 5:1 (읽기 기준 4.5:1 이상).
   static const cocoaMuted = Color(0xFF85634E);
+
+  /// 중요도가 낮은 정보(최근 기록의 "오늘·3일 전" 등)의 옅은 회색 (교수님 5주차 피드백).
+  /// 크림 배경과 대비 약 3.2:1 이라 굵은 글꼴(Jua)에만 쓴다. 본문에는 [cocoaMuted].
+  static const faint = Color(0xFF8F8A86);
 }
 
 /// v3 글꼴 (assets/fonts, 모두 SIL OFL 1.1).
