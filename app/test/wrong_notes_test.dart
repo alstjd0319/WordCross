@@ -195,11 +195,19 @@ void main() {
       expect(tester.widget<Text>(find.byKey(const ValueKey('wrong-due-count'))).data, '0개');
     });
 
-    testWidgets('복습 시작은 5주차 안내', (tester) async {
+    testWidgets('복습 시작은 복습 카드를 연다 (5주차)', (tester) async {
       await openWrongNotes(tester, [ww('LEASE')]);
       await tester.tap(find.byKey(const ValueKey('wrong-start-review')));
+      await tester.pumpAndSettle();
+      expect(find.text('복습 1 / 1'), findsOneWidget);
+      expect(find.text('LEASE 뜻'), findsOneWidget);
+    });
+
+    testWidgets('오늘 복습할 단어가 없으면 복습 시작은 안내만', (tester) async {
+      await openWrongNotes(tester, [ww('LEASE', days: 2)]);
+      await tester.tap(find.byKey(const ValueKey('wrong-start-review')));
       await tester.pump();
-      expect(find.text('복습 카드는 5주차에 만들어요.'), findsOneWidget);
+      expect(find.text('오늘 복습할 단어가 없어요.'), findsOneWidget);
     });
 
     testWidgets('퍼즐을 제출하고 오답 노트로 가면 틀린 단어가 보인다', (tester) async {

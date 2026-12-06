@@ -23,7 +23,7 @@ enum WrongFilter {
 /// Figma v3 4-1 오답 노트.
 ///
 /// 오늘 복습할 단어 수(상자별), 필터, 틀린 단어 목록(다음 복습일·오답 횟수). 단어를 누르면 뜻·영어 정의·예문을 펼친다.
-/// 복습 카드(4-2)는 5주차라 "복습 시작"은 아직 안내만 한다.
+/// "복습 시작"은 복습 카드(4-2, [ReviewScreen])를 연다. 오늘 복습할 단어가 없으면 안내만 한다.
 class WrongNotesScreen extends ConsumerStatefulWidget {
   const WrongNotesScreen({super.key, this.clock});
 
@@ -158,14 +158,13 @@ class _WrongNotesScreenState extends ConsumerState<WrongNotesScreen> {
   }
 
   void _startReview(int due) {
+    if (due > 0) {
+      context.push(Routes.review);
+      return;
+    }
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(due == 0 ? '오늘 복습할 단어가 없어요.' : '복습 카드는 5주차에 만들어요.'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      ..showSnackBar(const SnackBar(content: Text('오늘 복습할 단어가 없어요.'), behavior: SnackBarBehavior.floating));
   }
 }
 

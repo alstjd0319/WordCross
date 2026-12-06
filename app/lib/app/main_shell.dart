@@ -1,16 +1,47 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/review/review_reminder.dart';
+import 'router.dart';
 import 'theme.dart';
 
 /// 하단 메뉴(홈 · 퍼즐 · 오답 노트 · 마이페이지)가 있는 화면 틀.
-class MainShell extends StatelessWidget {
+///
+/// 로그인한 동안 늘 떠 있으므로 복습 알림 예약([reviewReminderProvider])을 여기서 최신으로 두고,
+/// 알림을 누르면 오답 노트 탭으로 간다.
+class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key, required this.shell});
 
   final StatefulNavigationShell shell;
 
   @override
+  ConsumerState<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends ConsumerState<MainShell> {
+  StreamSubscription<void>? _taps;
+
+  @override
+  void initState() {
+    super.initState();
+    _taps = ref.read(reminderSchedulerProvider).taps.listen((_) {
+      if (mounted) context.go(Routes.wrongNotes);
+    });
+  }
+
+  @override
+  void dispose() {
+    _taps?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    ref.watch(reviewReminderProvider);
+    final shell = widget.shell;
     return Scaffold(
       body: shell,
       bottomNavigationBar: MainNavBar(

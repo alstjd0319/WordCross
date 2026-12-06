@@ -54,6 +54,25 @@ class FakeAttemptRepository implements AttemptRepository {
 
   @override
   Future<void> deleteWrongWord(int wordId) async => _wrong.removeWhere((_, w) => w.wordId == wordId);
+
+  /// 로컬 복습 카드([FakeStudyRepository])가 상자를 옮긴 오답 노트 단어를 바꿔 넣는다.
+  void replaceWrongWord(WrongWord word) {
+    for (final e in _wrong.entries) {
+      if (e.value.wordId == word.wordId) {
+        _wrong[e.key] = word;
+        return;
+      }
+    }
+  }
+
+  /// 끝낸 풀이들 (퍼즐 id, 결과). 로컬 통계([FakeStudyRepository])에 쓴다.
+  List<(String, AttemptResult)> get finishedResults => [
+        for (final a in _attempts.values)
+          if (a.result case final r?) (a.puzzleId, r),
+      ];
+
+  /// 지금 시각 (테스트에서 고정한 시계).
+  DateTime now() => _now();
   final _attempts = <int, _Attempt>{};
 
   @override

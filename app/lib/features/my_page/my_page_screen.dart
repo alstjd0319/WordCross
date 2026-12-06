@@ -6,9 +6,14 @@ import '../../shared/widgets.dart';
 import '../auth/auth_providers.dart';
 import '../auth/auth_repository.dart';
 import '../auth/login_expired.dart';
+import '../play/attempt_repository.dart';
+import '../review/study.dart';
+import '../review/study_providers.dart';
+import 'stats_section.dart';
 
-/// Figma v3 5-1 마이페이지. 지금은 계정 정보, 로그아웃, 계정 삭제가 있다.
-/// 고양이 도감, 학습 통계, 난이도별 현황, 알림, 출처는 5주차에 더한다.
+/// Figma v3 5-1 마이페이지: 계정 정보, 학습 통계, 난이도별 현황(5주차), 복습 알림 설정(5주차),
+/// 출처 및 라이선스, 로그아웃, 계정 삭제.
+/// 시안의 고양이 도감·뽑기(5-2~5-4)는 기획서 범위 밖이라 넣지 않았다.
 class MyPageScreen extends ConsumerStatefulWidget {
   const MyPageScreen({super.key});
 
@@ -93,11 +98,21 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
                 ],
               ),
             ),
+            const SizedBox(height: 20),
+            const StatsSection(),
+            const SizedBox(height: 18),
+            Padding(
+              padding: const EdgeInsets.only(left: 2, bottom: 8),
+              child: Text('알림', style: V3Text.button.copyWith(fontSize: 17)),
+            ),
+            const _NotifyCard(),
             const SizedBox(height: 16),
             V3Card(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
               child: Column(
                 children: [
+                  _MenuRow(label: '출처 및 라이선스', onTap: () => _showCredits(context)),
+                  const Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: DashedDivider()),
                   _MenuRow(
                     label: '로그아웃',
                     onTap: _deleting ? null : () => ref.read(authRepositoryProvider).signOut(),
@@ -114,12 +129,6 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
             if (_error != null) ...[const SizedBox(height: 12), ErrorBox(_error!)],
             const SizedBox(height: 20),
             const Center(child: CatImage('loaf_cream', height: 44)),
-            const SizedBox(height: 6),
-            Text(
-              '고양이 도감, 학습 통계, 알림 설정, 출처는 5주차에 더해요.',
-              style: text.bodySmall!.copyWith(color: context.wcColors.textMuted),
-              textAlign: TextAlign.center,
-            ),
           ],
         ),
       ),
@@ -154,4 +163,123 @@ class _MenuRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 복습 알림 켜기·시간 (Figma v3 5-1 "알림", 기획서 4장: 하루 1회 이하, 기본 저녁 8시). 바꾸면 바로 저장한다.
+class _NotifyCard extends ConsumerWidget {
+  const _NotifyCard();
+
+  Future<void> _save(BuildContext context, WidgetRef ref, NotifySettings next) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(notifySettingsProvider.notifier).save(next);
+    } on AttemptFailure catch (e) {
+      if (!context.mounted) return;
+      if (e.error == AttemptError.notAuthenticated) return expireLogin(context, ref);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('알림 설정을 저장하지 못했어요. ${e.message}')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(notifySettingsProvider);
+    final s = settings.value ?? const NotifySettings();
+    final ready = settings.hasValue;
+    return V3Card(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 6, 4),
+            child: Row(
+              children: [
+                Expanded(child: Text('복습 알림', style: Theme.of(context).textTheme.labelLarge)),
+                Switch(
+                  key: const ValueKey('notify-switch'),
+                  value: s.enabled,
+                  activeTrackColor: V3Colors.mint,
+                  onChanged: ready ? (v) => _save(context, ref, s.copyWith(enabled: v)) : null,
+                ),
+              ],
+            ),
+          ),
+          const Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: DashedDivider()),
+          Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              key: const ValueKey('notify-time'),
+              borderRadius: BorderRadius.circular(14),
+              onTap: !ready || !s.enabled
+                  ? null
+                  : () async {
+                      final picked = await showTimePicker(
+                        context: context,
+                        initialTime: TimeOfDay(hour: s.hour, minute: s.minute),
+                        helpText: '복습 알림 시간',
+                      );
+                      if (picked == null || !context.mounted) return;
+                      await _save(context, ref, s.copyWith(hour: picked.hour, minute: picked.minute));
+                    },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                child: Row(
+                  children: [
+                    Expanded(child: Text('알림 시간', style: Theme.of(context).textTheme.labelLarge)),
+                    Text(
+                      s.timeLabel,
+                      style: V3Text.button.copyWith(fontSize: 15, color: s.enabled ? V3Colors.cocoa : V3Colors.faint),
+                    ),
+                    Icon(Icons.chevron_right, color: s.enabled ? V3Colors.cocoa : V3Colors.faint),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 출처 표기 (기획서 10장 "출처 표기", 앱 정보 화면). 앱이 쓰는 오픈소스 라이선스도 여기서 연다.
+void _showCredits(BuildContext context) {
+  const items = [
+    ('단어 목록', 'TOEIC Service List, Business Service List, NGSL (Browne & Culligan, CC BY-SA 4.0)'),
+    ('사전 데이터', 'Wiktionary (CC BY-SA)'),
+    ('예문', 'Tatoeba (CC BY 2.0 FR), 일부는 팀이 직접 작성'),
+    ('추가 학습 단어 선정 참고', 'ETS 토익 기출 보카 (단어 선정에만 사용, 내용은 싣지 않음)'),
+    ('글꼴', 'Jua, Fredoka, Gowun Dodum (SIL Open Font License 1.1)'),
+  ];
+  showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: V3Colors.cream,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (sheet) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          key: const ValueKey('credits'),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('출처 및 라이선스', style: V3Text.title.copyWith(fontSize: 20)),
+            const SizedBox(height: 12),
+            for (final (title, body) in items) ...[
+              Text(title, style: V3Text.button.copyWith(fontSize: 14)),
+              const SizedBox(height: 2),
+              Text(body, style: V3Text.body.copyWith(fontSize: 14)),
+              const SizedBox(height: 10),
+            ],
+            TextButton(
+              onPressed: () => showLicensePage(context: sheet, applicationName: 'WordCross'),
+              child: const Text('앱이 쓰는 오픈소스 라이선스 보기'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

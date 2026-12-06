@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+import 'package:wordcross/features/my_page/my_page_screen.dart';
 import 'package:wordcross/app/app.dart';
 import 'package:wordcross/app/router.dart';
 import 'package:wordcross/core/supabase_errors.dart';
@@ -184,6 +185,13 @@ void main() {
     final env = await pump(tester);
     env.auth.deleteFailure = const AuthFailure(loginExpiredMessage, loginExpired: true);
     await go(tester, Routes.myPage);
+    // 마이페이지에 통계·알림이 들어가 계정 삭제는 아래쪽에 있다 (5주차).
+    await tester.scrollUntilVisible(
+      find.text('계정 삭제'),
+      300,
+      scrollable: find.descendant(of: find.byType(MyPageScreen), matching: find.byType(Scrollable)).first,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('계정 삭제'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, '삭제'));

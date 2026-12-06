@@ -6,12 +6,15 @@ plugins {
 
 android {
     namespace = "com.wordcross.wordcross"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications(복습 알림)가 compileSdk 37 이상을 요구한다.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // flutter_local_notifications 의 예약 알림이 옛 Android 에서도 되게 (desugaring)
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -46,4 +49,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

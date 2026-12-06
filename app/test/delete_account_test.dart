@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
+import 'package:wordcross/features/my_page/my_page_screen.dart';
 import 'package:wordcross/app/app.dart';
 import 'package:wordcross/features/auth/auth_providers.dart';
 import 'package:wordcross/features/auth/auth_repository.dart';
@@ -42,6 +43,9 @@ Future<SlowAuth> openMyPage(WidgetTester tester) async {
 }
 
 Future<void> openDialog(WidgetTester tester) async {
+  // 마이페이지에 통계·알림이 들어가 계정 삭제는 아래쪽에 있다 (5주차).
+  await tester.scrollUntilVisible(find.text('계정 삭제'), 300, scrollable: find.descendant(of: find.byType(MyPageScreen), matching: find.byType(Scrollable)).first);
+  await tester.pumpAndSettle();
   await tester.tap(find.text('계정 삭제'));
   await tester.pumpAndSettle();
 }

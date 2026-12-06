@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/auth_providers.dart';
+import '../review/review_reminder.dart' show reviewReminderProvider;
+import '../review/study_providers.dart' show myStatsProvider;
 import '../wrong_notes/wrong_word.dart';
 import 'attempt.dart';
 import 'attempt_repository.dart';
@@ -361,6 +363,9 @@ class PlayController extends Notifier<PlaySession> {
       if (!ref.mounted || state.attemptId != attemptId) return;
       state = state.copyWith(submitting: false, result: result);
       ref.invalidate(wrongWordsProvider);
+      ref.invalidate(myStatsProvider);
+      // 제출하면 오답 노트에 단어가 쌓이니 복습 알림 예약도 다시 계산한다.
+      ref.invalidate(reviewReminderProvider);
       invalidateMyRecords(ref);
     } on AttemptFailure catch (e) {
       if (!ref.mounted || state.attemptId != attemptId) return;
@@ -383,7 +388,8 @@ class PlayController extends Notifier<PlaySession> {
             AttemptError.noHintsLeft ||
             AttemptError.nothingToReveal ||
             AttemptError.unavailable ||
-            AttemptError.notReady:
+            AttemptError.notReady ||
+            AttemptError.cardGone:
         state = state.copyWith(notice: () => PlayNotice(e.message, tone: NoticeTone.error));
     }
   }
