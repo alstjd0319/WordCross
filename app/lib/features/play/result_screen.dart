@@ -5,19 +5,23 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../shared/widgets.dart';
+import '../review/reminder_permission.dart';
 import 'attempt.dart';
 import 'play_providers.dart';
 import 'puzzle.dart';
 
 /// 결과 화면에 넘기는 값. 제출 직후 풀이 화면이 만든다.
 class ResultArgs {
-  const ResultArgs({required this.puzzleId, required this.level, required this.result});
+  const ResultArgs({required this.puzzleId, required this.level, required this.result, this.justSubmitted = false});
 
   final String puzzleId;
 
   /// beginner / intermediate / advanced
   final String level;
   final AttemptResult result;
+
+  /// 방금 제출하고 온 결과인지 (홈 최근 기록에서 다시 보면 false). 이때만 복습 알림 권한을 안내한다.
+  final bool justSubmitted;
 }
 
 /// Figma v3 3-2 결과. 하단 메뉴 없이 root navigator에 올린다.
@@ -35,6 +39,17 @@ class ResultScreen extends ConsumerStatefulWidget {
 
 class _ResultScreenState extends ConsumerState<ResultScreen> {
   bool _showSolved = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // 오답 노트에 단어가 들어갔으면, 화면이 뜬 뒤 복습 알림을 받을지 묻는다 (기기 알림이 막혀 있을 때만, 한 번).
+    if (widget.args.justSubmitted && widget.args.result.wrongWords.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) offerReminderPermission(context, ref);
+      });
+    }
+  }
 
   /// 닫기: 홈의 최근 기록에서 열었으면 그 화면으로, 제출하고 왔으면 퍼즐 목록으로.
   void _close() => context.canPop() ? context.pop() : context.go(Routes.puzzles);

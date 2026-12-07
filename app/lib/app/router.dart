@@ -14,6 +14,7 @@ import '../features/play/puzzle.dart';
 import '../features/play/result_screen.dart';
 import '../features/puzzles/puzzle_detail_screen.dart';
 import '../features/puzzles/puzzle_list_screen.dart';
+import '../features/review/review_screen.dart';
 import '../features/wrong_notes/wrong_notes_screen.dart';
 import 'main_shell.dart';
 
@@ -38,6 +39,9 @@ abstract final class Routes {
   /// 결과. 제출 직후 [ResultArgs]를 extra로 넘긴다. 하단 메뉴 없음.
   static const result = '/result/:puzzleId';
   static String resultPath(String puzzleId) => '/result/${Uri.encodeComponent(puzzleId)}';
+
+  /// 복습 카드 (5주차). 하단 메뉴를 숨기려고 root navigator에 올린다.
+  static const review = '/review';
 }
 
 /// 인증 메일 링크로 들어온 주소인지. 스킴이 붙은 전체 주소와 경로만 온 경우를 모두 본다.
@@ -96,6 +100,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         redirect: (context, state) => state.extra is ResultArgs ? null : Routes.puzzles,
         builder: (context, state) => ResultScreen(args: state.extra! as ResultArgs),
       ),
+      GoRoute(path: Routes.review, parentNavigatorKey: rootKey, builder: (context, state) => const ReviewScreen()),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => MainShell(shell: shell),
         branches: [

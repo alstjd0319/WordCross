@@ -223,10 +223,13 @@ class PuzzleCard extends StatelessWidget {
                             Text(puzzle.title, style: text.titleMedium),
                             const SizedBox(height: 2),
                             Text(details, style: text.bodySmall!.copyWith(color: context.wcColors.textMuted)),
-                            if (best != null) ...[
-                              const SizedBox(height: 2),
-                              Text('최고 $best점', style: text.bodySmall!.copyWith(color: V3Colors.cocoa)),
-                            ],
+                            // 끝낸 퍼즐만 최고 점수가 있어도 카드 높이는 모두 같게, 셋째 줄을 늘 둔다.
+                            const SizedBox(height: 2),
+                            Text(
+                              best == null ? '최고 점수 없음' : '최고 $best점',
+                              key: ValueKey('best-${puzzle.id}'),
+                              style: text.bodySmall!.copyWith(color: best == null ? V3Colors.faint : V3Colors.cocoa),
+                            ),
                           ],
                         ),
                       ),

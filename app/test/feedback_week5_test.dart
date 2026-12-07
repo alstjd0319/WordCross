@@ -9,6 +9,7 @@ import 'package:wordcross/features/play/fake_attempt_repository.dart';
 import 'package:wordcross/features/play/fake_puzzle_repository.dart';
 import 'package:wordcross/features/play/play_providers.dart';
 import 'package:wordcross/features/play/play_screen.dart';
+import 'package:wordcross/features/play/widgets/grid_spotlight.dart';
 import 'package:wordcross/features/play/widgets/puzzle_grid.dart';
 import 'package:wordcross/features/wrong_notes/wrong_word.dart';
 
@@ -214,6 +215,18 @@ void main() {
     });
   });
 
+  group('스포트라이트 경계', () {
+    testWidgets('노란 테두리 선 없이, 칸 크기에 맞춰 넓게 번진다', (tester) async {
+      await openPlay(tester);
+      expect(find.byKey(const ValueKey('grid-spotlight-hole')), findsNothing); // 경계를 또렷하게 하던 선은 없다
+      final spot = tester.widget<GridSpotlight>(find.byType(GridSpotlight));
+      final shade = tester.widget<CustomPaint>(find.byKey(const ValueKey('grid-spotlight-shade'))).painter! as SpotlightShade;
+      expect(shade.holeSigma, closeTo(GridSpotlight.holeSigmaFor(spot.cell), 0.01));
+      expect(shade.holeSigma, greaterThanOrEqualTo(GridSpotlight.edgeSigma)); // 예전(4px)보다 좁지 않게
+      expect(GridSpotlight.holeSigmaFor(44), closeTo(6.6, 0.01)); // 칸이 크면(9×9 격자) 그만큼 넓게
+    });
+  });
+
   group('힌트 말풍선 ✕', () {
     testWidgets('✕로 닫으면 고른 단어 강조(어두운 막)도 꺼진다', (tester) async {
       await openPlay(tester);
@@ -244,6 +257,21 @@ void main() {
       expect(text.style?.fontFamily, V3Fonts.jua);
       expect(text.style?.color, V3Colors.faint);
     });
+  });
+
+  testWidgets('게이지는 단어마다 한 칸으로 눈금을 나눈다', (tester) async {
+    Future<void> pump(int total) => tester.pumpWidget(
+          MaterialApp(home: Scaffold(body: SizedBox(width: 300, child: ProgressGauge(done: 1, total: total)))),
+        );
+    await pump(20);
+    final ticks = tester.widget<CustomPaint>(find.byKey(ProgressGauge.ticksKey));
+    expect((ticks.painter! as GaugeTicks).count, 20);
+    // 1칸만 찼어도 눈금은 막대 전체 폭에 그린다
+    expect(tester.getSize(find.byKey(ProgressGauge.ticksKey)).width, greaterThan(100));
+    await pump(1); // 한 칸이면 나눌 선이 없다
+    expect(find.byKey(ProgressGauge.ticksKey), findsNothing);
+    await pump(ProgressGauge.maxTicks + 1); // 너무 많으면 그리지 않는다
+    expect(find.byKey(ProgressGauge.ticksKey), findsNothing);
   });
 
   test('ProgressGauge 는 끝낸 단어 비율을 그린다', () {

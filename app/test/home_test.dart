@@ -14,6 +14,7 @@ import 'package:wordcross/features/play/play_providers.dart';
 import 'package:wordcross/features/play/puzzle.dart';
 import 'package:wordcross/features/play/result_screen.dart';
 import 'package:wordcross/features/puzzles/puzzle_detail_screen.dart';
+import 'package:wordcross/features/review/review_reminder.dart';
 import 'package:wordcross/features/puzzles/puzzle_list_screen.dart';
 import 'package:wordcross/features/wrong_notes/wrong_notes_screen.dart';
 
@@ -39,7 +40,12 @@ class ServerHome extends FakeAttemptRepository {
 }
 
 /// 로그인한 상태로 홈을 연다.
-Future<FakeAttemptRepository> openHome(WidgetTester tester, {FakeAttemptRepository? attempts, FakePuzzleRepository? puzzles}) async {
+Future<FakeAttemptRepository> openHome(
+  WidgetTester tester, {
+  FakeAttemptRepository? attempts,
+  FakePuzzleRepository? puzzles,
+  ReminderScheduler? reminders,
+}) async {
   final list = puzzles ?? FakePuzzleRepository();
   final repo = attempts ?? FakeAttemptRepository(list);
   final auth = FakeAuthRepository();
@@ -51,6 +57,7 @@ Future<FakeAttemptRepository> openHome(WidgetTester tester, {FakeAttemptReposito
         authRepositoryProvider.overrideWithValue(auth),
         puzzleRepositoryProvider.overrideWithValue(list),
         attemptRepositoryProvider.overrideWithValue(repo),
+        if (reminders != null) reminderSchedulerProvider.overrideWithValue(reminders),
       ],
       child: const WordCrossApp(),
     ),

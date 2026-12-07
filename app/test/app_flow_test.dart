@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordcross/features/my_page/my_page_screen.dart';
 import 'package:wordcross/app/app.dart';
 import 'package:wordcross/app/main_shell.dart';
 import 'package:wordcross/app/router.dart';
@@ -66,6 +67,9 @@ void main() {
     expect(find.text('민성'), findsOneWidget);
     expect(find.text('user@example.com'), findsOneWidget);
 
+    // 마이페이지에 통계·알림이 들어가 로그아웃은 아래쪽에 있다 (5주차).
+    await tester.scrollUntilVisible(find.text('로그아웃'), 300, scrollable: find.descendant(of: find.byType(MyPageScreen), matching: find.byType(Scrollable)).first);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('로그아웃'));
     await tester.pumpAndSettle();
     expect(find.text('십자말풀이로 익히는 토익 단어'), findsOneWidget);

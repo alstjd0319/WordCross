@@ -1,0 +1,409 @@
+// 5주차: 복습 카드(Figma v3 4-2), 마이페이지 통계(5-1), 복습 알림·설정.
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+import 'package:wordcross/app/router.dart';
+import 'package:wordcross/features/play/attempt.dart';
+import 'package:wordcross/features/play/result_screen.dart';
+import 'package:wordcross/app/theme.dart';
+import 'package:wordcross/features/auth/auth_providers.dart';
+import 'package:wordcross/features/auth/fake_auth_repository.dart';
+import 'package:wordcross/features/my_page/my_page_screen.dart';
+import 'package:wordcross/features/play/attempt_repository.dart';
+import 'package:wordcross/features/play/fake_attempt_repository.dart';
+import 'package:wordcross/features/play/fake_puzzle_repository.dart';
+import 'package:wordcross/features/play/play_providers.dart';
+import 'package:wordcross/features/review/fake_study_repository.dart';
+import 'package:wordcross/features/review/review_reminder.dart';
+import 'package:wordcross/features/review/study.dart';
+import 'package:wordcross/features/review/study_providers.dart';
+import 'package:wordcross/features/review/study_repository.dart';
+
+import 'fixtures/test_puzzles.dart';
+import 'home_test.dart' show openHome;
+import 'wrong_notes_test.dart' show openWrongNotes, ww;
+
+/// 예약 요청을 기록하는 알림.
+class RecordingScheduler implements ReminderScheduler {
+  final scheduled = <DateTime?>[];
+
+  @override
+  Future<void> schedule(DateTime? at, {String title = '', String body = ''}) async => scheduled.add(at);
+
+  @override
+  Stream<void> get taps => const Stream.empty();
+
+  /// 기기 알림 허용 여부 (테스트에서 바꾼다).
+  bool allowed = true;
+  int asked = 0;
+
+  @override
+  Future<bool> notificationsAllowed() async => allowed;
+
+  @override
+  Future<bool> requestPermission() async {
+    asked++;
+    return allowed;
+  }
+}
+
+void main() {
+  group('응답 읽기', () {
+    test('get_review_cards · review_word · get_my_stats · profiles', () {
+      final deck = ReviewDeck.fromJson({
+        'due_count': 7,
+        'next_review_at': '2026-12-08T11:00:00+00:00',
+        'cards': [
+          {'word_id': 31, 'word': 'budget', 'meaning_ko': '예산', 'definition_en': 'a plan', 'example_blank': 'over _____.', 'box': 2, 'wrong_count': 3},
+        ],
+      });
+      expect((deck.dueCount, deck.cards.single.word, deck.cards.single.box), (7, 'BUDGET', 2));
+      expect(deck.nextReviewAt, DateTime.utc(2026, 12, 8, 11));
+
+      final r = ReviewOutcome.fromJson({'known': true, 'counted': false, 'box': 2, 'mastered': false, 'due_left': 6});
+      expect((r.known, r.counted, r.box, r.dueLeft), (true, false, 2, 6));
+
+      final s = MyStats.fromJson({
+        'plays': 12, 'accuracy': 0.841, 'total_time_sec': 18720,
+        'levels': [{'level': 'beginner', 'puzzles': 12, 'cleared': 6, 'plays': 9, 'accuracy': 0.9}],
+        'wrong_notes': {'total': 40, 'due': 7, 'mastered': 8}, 'reviews': {'total': 55, 'today': 9},
+      });
+      expect((s.plays, s.accuracyPercent, s.totalTimeLabel, s.levels.single.cleared, s.wrongDue), (12, 84, '5시간 12분', 6, 7));
+
+      final n = NotifySettings.fromRow({'notify_enabled': false, 'notify_time': '07:30:00'});
+      expect((n.enabled, n.hour, n.minute, n.timeLabel, n.timeValue), (false, 7, 30, '오전 7:30', '07:30'));
+      expect(const NotifySettings().timeLabel, '오후 8:00');
+    });
+
+    test('Supabase: 함수 이름·인자, 오류 옮기기, 알림 설정 저장', () async {
+      final calls = <(String, Map<String, dynamic>)>[];
+      Map<String, dynamic>? saved;
+      final repo = SupabaseStudyRepository(
+        (f, p) async {
+          calls.add((f, p));
+          if (f == 'review_word') throw const PostgrestException(message: 'already_mastered');
+          return f == 'get_review_cards' ? {'due_count': 0, 'cards': []} : {'plays': 1};
+        },
+        readProfile: () async => {'notify_enabled': true, 'notify_time': '21:15:00'},
+        updateProfile: (v) async => saved = v,
+      );
+      await repo.reviewCards(limit: 1);
+      expect(calls.last.$1, 'get_review_cards');
+      expect(calls.last.$2, {'p_limit': 1});
+      await expectLater(
+        repo.reviewWord(wordId: 3, known: true, requestId: 'r'),
+        throwsA(isA<AttemptFailure>().having((e) => e.error, 'error', AttemptError.cardGone)),
+      );
+      expect(calls.last.$2, {'p_word_id': 3, 'p_known': true, 'p_request_id': 'r'});
+      expect((await repo.myStats()).plays, 1);
+      expect((await repo.notifySettings()).timeLabel, '오후 9:15');
+      await repo.saveNotifySettings(const NotifySettings(enabled: false, hour: 7, minute: 5));
+      expect(saved, {'notify_enabled': false, 'notify_time': '07:05'});
+    });
+  });
+
+  group('복습 상자 (로컬 저장소, 서버 review_word 와 같은 규칙)', () {
+    late FakeAttemptRepository attempts;
+    late FakeStudyRepository study;
+    var now = DateTime(2026, 12, 7, 9);
+
+    setUp(() async {
+      now = DateTime(2026, 12, 7, 9);
+      final puzzles = FakePuzzleRepository(puzzles: testPuzzles);
+      attempts = FakeAttemptRepository(puzzles, isCorrect: testIsCorrect, clock: () => now);
+      study = FakeStudyRepository(attempts, puzzles);
+      // 퍼즐 하나를 아무것도 안 풀고 제출 → 모든 단어가 1번 상자, 다음 날 복습
+      final a = await attempts.start('beg-001');
+      await attempts.finish(a.attemptId);
+    });
+
+    test('다음 날이 되면 카드가 나오고, 1번 상자 알았음 → 2번 상자 3일 뒤 → 다시 알았음 → 숙달', () async {
+      expect((await study.reviewCards()).cards, isEmpty);
+      now = now.add(const Duration(days: 1, minutes: 1));
+      final deck = await study.reviewCards();
+      expect(deck.dueCount, 24);
+      expect(deck.cards.length, 20); // 한 번에 20장
+      final id = deck.cards.first.wordId;
+
+      final first = await study.reviewWord(wordId: id, known: true, requestId: 'a');
+      expect((first.box, first.mastered, first.counted), (2, false, true));
+      expect(first.nextReviewAt, now.add(const Duration(days: 3)));
+      // 복습 날짜 전 "알았음"은 상자를 옮기지 않는다
+      final early = await study.reviewWord(wordId: id, known: true, requestId: 'b');
+      expect((early.counted, early.box, early.mastered), (false, 2, false));
+
+      now = now.add(const Duration(days: 3, minutes: 1));
+      final second = await study.reviewWord(wordId: id, known: true, requestId: 'c');
+      expect(second.mastered, isTrue);
+      await expectLater(
+        study.reviewWord(wordId: id, known: true, requestId: 'd'),
+        throwsA(isA<AttemptFailure>().having((e) => e.error, 'error', AttemptError.cardGone)),
+      );
+    });
+
+    test('몰랐음 → 1번 상자 내일, 같은 요청 번호는 한 번만', () async {
+      now = now.add(const Duration(days: 1, minutes: 1));
+      final id = (await study.reviewCards()).cards.first.wordId;
+      final a = await study.reviewWord(wordId: id, known: false, requestId: 'x');
+      final b = await study.reviewWord(wordId: id, known: false, requestId: 'x');
+      expect((a.box, a.nextReviewAt), (1, now.add(const Duration(days: 1))));
+      expect(identical(a, b), isTrue);
+      expect((await study.myStats()).reviewsTotal, 1);
+    });
+
+    test('통계: 끝낸 풀이·정답률·난이도별 퍼즐 수', () async {
+      final s = await study.myStats();
+      expect((s.plays, s.accuracyPercent, s.wrongTotal), (1, 0, 24));
+      final beginner = s.levels.firstWhere((l) => l.level == 'beginner');
+      expect((beginner.cleared, beginner.plays), (1, 1));
+      expect(beginner.puzzles, greaterThanOrEqualTo(1));
+    });
+  });
+
+  group('복습 알림 시각', () {
+    const at8 = NotifySettings();
+    final morning = DateTime(2026, 12, 7, 9);
+
+    test('지금 복습할 단어가 있으면 오늘 저녁 8시, 8시가 지났으면 내일 8시', () {
+      expect(nextReminderAt(settings: at8, now: morning, dueCount: 3), DateTime(2026, 12, 7, 20));
+      expect(nextReminderAt(settings: at8, now: DateTime(2026, 12, 7, 21), dueCount: 3), DateTime(2026, 12, 8, 20));
+    });
+
+    test('없으면 가장 이른 복습일 뒤의 첫 알림 시간, 그것도 없으면 예약하지 않음', () {
+      expect(nextReminderAt(settings: at8, now: morning, dueCount: 0, nextReviewAt: DateTime(2026, 12, 9, 10)), DateTime(2026, 12, 9, 20));
+      expect(nextReminderAt(settings: at8, now: morning, dueCount: 0, nextReviewAt: DateTime(2026, 12, 9, 21)), DateTime(2026, 12, 10, 20));
+      // 오늘 저녁 전에 복습 차례가 오는 단어도 오늘 알린다 (그날 안에 차례가 되는 단어)
+      expect(nextReminderAt(settings: at8, now: morning, dueCount: 0, nextReviewAt: DateTime(2026, 12, 7, 15)), DateTime(2026, 12, 7, 20));
+      expect(nextReminderAt(settings: at8, now: morning, dueCount: 0), isNull);
+      expect(nextReminderAt(settings: at8.copyWith(enabled: false), now: morning, dueCount: 5), isNull);
+    });
+
+    test('문구: 오늘 알림이면 단어 수를 넣는다', () {
+      expect(reminderBody(at: DateTime(2026, 12, 7, 20), now: morning, dueCount: 3), contains('3개'));
+      expect(reminderBody(at: DateTime(2026, 12, 8, 20), now: morning, dueCount: 3), isNot(contains('3개')));
+    });
+  });
+
+  group('복습 카드 화면', () {
+    testWidgets('정답 보기 → 알았음·몰랐음으로 넘기고, 끝나면 결과를 보여 주고 오답 노트로 돌아간다', (tester) async {
+      await openWrongNotes(tester, [ww('LEASE'), ww('AGENDA', box: 2)]);
+      await tester.tap(find.byKey(const ValueKey('wrong-start-review')));
+      await tester.pumpAndSettle();
+      expect(find.text('복습 1 / 2'), findsOneWidget);
+      // 풀이 화면과 같은 이름표 달린 게이지 (끝낸 카드 / 전체)
+      final gauge = find.byKey(const ValueKey('review-progress'));
+      expect(find.descendant(of: gauge, matching: find.text('진행')), findsOneWidget);
+      expect(find.descendant(of: gauge, matching: find.text('0 / 2 장')), findsOneWidget);
+      // 정답은 처음에 가려져 있다
+      expect(find.byKey(const ValueKey('review-answer')), findsNothing);
+      expect(find.byKey(const ValueKey('review-known')), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('review-reveal')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('review-answer')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('review-known')));
+      await tester.pumpAndSettle();
+      expect(find.text('복습 2 / 2'), findsOneWidget);
+      expect(find.descendant(of: gauge, matching: find.text('1 / 2 장')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('review-reveal')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('review-unknown')));
+      await tester.pumpAndSettle();
+      expect(find.text('복습 끝!'), findsOneWidget);
+      expect(find.text('알았음 1개 · 몰랐음 1개'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('review-close')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('wrong-start-review')), findsOneWidget);
+    });
+
+    testWidgets('작은 화면(320×568)·긴 단어에서도 넘치지 않는다', (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await openWrongNotes(tester, [ww('ACCOMMODATION', meaning: '숙박 시설, 숙소; 편의, 도움; 적응, 조절이 필요한 상황에 대한 아주 긴 설명')]);
+      await tester.tap(find.byKey(const ValueKey('wrong-start-review')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('review-reveal')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('마이페이지', () {
+    Future<FakeAttemptRepository> openMyPage(WidgetTester tester, {ReminderScheduler? reminders}) async {
+      final puzzles = FakePuzzleRepository(puzzles: testPuzzles);
+      final repo = FakeAttemptRepository(puzzles, isCorrect: testIsCorrect);
+      final a = await repo.start('beg-001');
+      await repo.finish(a.attemptId);
+      await openHome(tester, attempts: repo, puzzles: puzzles, reminders: reminders);
+      await tester.tap(find.text('마이페이지').last);
+      await tester.pumpAndSettle();
+      return repo;
+    }
+
+    testWidgets('학습 통계와 난이도별 현황을 보여 준다', (tester) async {
+      await openMyPage(tester);
+      expect(find.byKey(const ValueKey('stat-plays')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('stat-plays')), matching: find.text('1판')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('stat-accuracy')), matching: find.text('0%')), findsOneWidget);
+      expect(find.text('1일'), findsOneWidget); // 연속 학습
+      final list = find.descendant(of: find.byType(MyPageScreen), matching: find.byType(Scrollable)).first;
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('stat-level-advanced')), 200, scrollable: list);
+      expect(find.byKey(const ValueKey('stat-level-beginner')), findsOneWidget);
+      expect(find.textContaining('1 / 1 퍼즐 · 1판'), findsOneWidget);
+    });
+
+    testWidgets('복습 알림을 끄면 저장되고 알림 시간이 흐려진다', (tester) async {
+      await openMyPage(tester);
+      final list = find.descendant(of: find.byType(MyPageScreen), matching: find.byType(Scrollable)).first;
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('notify-switch')), 200, scrollable: list);
+      await tester.pumpAndSettle();
+      expect(find.text('오후 8:00'), findsOneWidget);
+      expect(tester.widget<Switch>(find.byKey(const ValueKey('notify-switch'))).value, isTrue);
+      await tester.tap(find.byKey(const ValueKey('notify-switch')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(find.byKey(const ValueKey('notify-switch'))).value, isFalse);
+      expect(tester.widget<InkWell>(find.byKey(const ValueKey('notify-time'))).onTap, isNull);
+    });
+
+    testWidgets('기기 알림이 막혀 있으면 알리고, 알림을 켤 때 권한을 묻는다', (tester) async {
+      final scheduler = RecordingScheduler()..allowed = false;
+      await openMyPage(tester, reminders: scheduler);
+      expect(scheduler.asked, 0); // 앱을 켜고 화면을 옮겨도 묻지 않는다
+      final list = find.descendant(of: find.byType(MyPageScreen), matching: find.byType(Scrollable)).first;
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('notify-blocked')), 200, scrollable: list);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('기기 알림이 꺼져 있어'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('notify-switch'))); // 끄기: 묻지 않는다
+      await tester.pumpAndSettle();
+      expect(scheduler.asked, 0);
+      expect(find.byKey(const ValueKey('notify-blocked')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('notify-switch'))); // 켜기: 묻는다
+      await tester.pumpAndSettle();
+      expect(scheduler.asked, 1);
+      expect(find.textContaining('휴대폰 설정'), findsOneWidget); // 여전히 막혀 있으면 설정에서 켜라고
+
+      scheduler.allowed = true;
+      await tester.tap(find.byKey(const ValueKey('notify-blocked')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('notify-blocked')), findsNothing);
+    });
+
+    testWidgets('알림 시간 창은 한국어 (취소·확인)', (tester) async {
+      await openMyPage(tester);
+      final list = find.descendant(of: find.byType(MyPageScreen), matching: find.byType(Scrollable)).first;
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('notify-time')), 200, scrollable: list);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('notify-time')));
+      await tester.pumpAndSettle();
+      expect(find.text('복습 알림 시간'), findsOneWidget);
+      expect(find.text('취소'), findsOneWidget);
+      expect(find.text('확인'), findsOneWidget);
+      expect(find.text('Cancel'), findsNothing);
+      await tester.tap(find.text('취소'));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('출처 및 라이선스를 연다', (tester) async {
+      await openMyPage(tester);
+      final list = find.descendant(of: find.byType(MyPageScreen), matching: find.byType(Scrollable)).first;
+      await tester.scrollUntilVisible(find.text('출처 및 라이선스'), 200, scrollable: list);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('출처 및 라이선스'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('credits')), findsOneWidget);
+      expect(find.textContaining('Tatoeba'), findsOneWidget);
+    });
+  });
+
+  group('제출 뒤 알림 권한 안내', () {
+    Future<(RecordingScheduler, AttemptResult)> openResult(WidgetTester tester, {required bool allowed, required bool justSubmitted}) async {
+      final scheduler = RecordingScheduler()..allowed = allowed;
+      final puzzles = FakePuzzleRepository(puzzles: testPuzzles);
+      final repo = FakeAttemptRepository(puzzles, isCorrect: testIsCorrect);
+      final a = await repo.start('beg-001');
+      final result = await repo.finish(a.attemptId); // 못 푼 단어가 오답 노트로 들어간다
+      await openHome(tester, attempts: repo, puzzles: puzzles, reminders: scheduler);
+      ProviderScope.containerOf(tester.element(find.byType(MaterialApp))).read(routerProvider).push(
+            Routes.resultPath('beg-001'),
+            extra: ResultArgs(puzzleId: 'beg-001', level: 'beginner', result: result, justSubmitted: justSubmitted),
+          );
+      await tester.pumpAndSettle();
+      return (scheduler, result);
+    }
+
+    testWidgets('기기 알림이 막혀 있으면 설명하고, 받겠다고 하면 그때 권한을 묻는다 (한 번만)', (tester) async {
+      final (scheduler, _) = await openResult(tester, allowed: false, justSubmitted: true);
+      expect(find.text('복습 알림을 받을까요?'), findsOneWidget);
+      expect(scheduler.asked, 0); // 설명 창이 먼저, 시스템 창은 아직
+      await tester.tap(find.text('알림 받기'));
+      await tester.pumpAndSettle();
+      expect(scheduler.asked, 1);
+      // 같은 실행에서 다시 제출해도 또 묻지 않는다
+      await tester.tap(find.byTooltip('닫기'));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('나중에를 누르면 묻지 않는다', (tester) async {
+      final (scheduler, _) = await openResult(tester, allowed: false, justSubmitted: true);
+      await tester.tap(find.text('나중에'));
+      await tester.pumpAndSettle();
+      expect(scheduler.asked, 0);
+      expect(find.text('복습 알림을 받을까요?'), findsNothing);
+    });
+
+    testWidgets('이미 허용했거나, 최근 기록에서 다시 볼 때는 안내하지 않는다', (tester) async {
+      await openResult(tester, allowed: true, justSubmitted: true);
+      expect(find.text('복습 알림을 받을까요?'), findsNothing);
+    });
+
+    testWidgets('최근 기록에서 다시 보는 결과에는 안내하지 않는다', (tester) async {
+      await openResult(tester, allowed: false, justSubmitted: false);
+      expect(find.text('복습 알림을 받을까요?'), findsNothing);
+    });
+  });
+
+  test('복습 알림 예약: 로그인하면 계산해서 예약하고, 알림을 끄면 지운다', () async {
+    final scheduler = RecordingScheduler();
+    final puzzles = FakePuzzleRepository(puzzles: testPuzzles);
+    // 오답 노트 시계를 이틀 뒤로: 제출한 단어들이 이미 복습 차례다
+    final attempts = FakeAttemptRepository(puzzles, isCorrect: testIsCorrect, clock: () => DateTime.now().add(const Duration(days: 2)));
+    final a = await attempts.start('beg-001');
+    await attempts.finish(a.attemptId);
+    final auth = FakeAuthRepository();
+    addTearDown(auth.dispose);
+    await auth.signUp(email: 'user@example.com', password: 'password1', nickname: '태웅');
+    final container = ProviderContainer(overrides: [
+      authRepositoryProvider.overrideWithValue(auth),
+      puzzleRepositoryProvider.overrideWithValue(puzzles),
+      attemptRepositoryProvider.overrideWithValue(attempts),
+      reminderSchedulerProvider.overrideWithValue(scheduler),
+    ]);
+    addTearDown(container.dispose);
+    // 로그인 상태는 스트림으로 들어온다: 지켜보기 시작한 뒤 로그인한다.
+    final sub = container.listen(reviewReminderProvider, (_, _) {});
+    addTearDown(sub.close);
+    await auth.signIn(email: 'user@example.com', password: 'password1');
+
+    final at = await container.read(reviewReminderProvider.future);
+    expect(at, isNotNull);
+    expect((at!.hour, at.minute), (20, 0)); // 기본 저녁 8시
+    expect(scheduler.scheduled, [at]);
+    expect(scheduler.asked, 0); // 예약하면서 권한을 묻지 않는다
+
+    await container.read(notifySettingsProvider.notifier).save(const NotifySettings(enabled: false));
+    expect(await container.read(reviewReminderProvider.future), isNull);
+    expect(scheduler.scheduled.last, isNull);
+  });
+
+  test('글꼴 통일: 본문·설명도 제목·버튼과 같은 Jua (영단어·숫자만 Fredoka)', () {
+    expect([V3Text.title, V3Text.button, V3Text.body, V3Text.caption].map((t) => t.fontFamily).toSet(), {V3Fonts.jua});
+    final theme = AppTheme.light;
+    expect([theme.textTheme.bodyLarge, theme.textTheme.bodyMedium, theme.textTheme.bodySmall, theme.textTheme.labelSmall].map((t) => t!.fontFamily).toSet(), {V3Fonts.jua});
+    expect(V3Text.word(16).fontFamily, V3Fonts.fredoka);
+  });
+}

@@ -195,6 +195,13 @@ void main() {
       expect(find.descendant(of: status('mid-001'), matching: find.text('시작 전')), findsOneWidget);
       expect(find.text('최고 0점'), findsOneWidget);
       expect(find.byType(PuzzleCard), findsWidgets);
+      // 최고 점수가 없는 카드도 셋째 줄을 두어 모든 카드 높이가 같다
+      expect(find.byKey(const ValueKey('best-beg-002')), findsOneWidget);
+      final heights = {
+        for (final c in tester.widgetList<PuzzleCard>(find.byType(PuzzleCard)))
+          tester.getSize(find.byWidget(c)).height.roundToDouble(),
+      };
+      expect(heights, hasLength(1));
     });
   });
 }

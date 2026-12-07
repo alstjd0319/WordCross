@@ -42,13 +42,13 @@ abstract final class V3Colors {
 
 /// v3 글꼴 (assets/fonts, 모두 SIL OFL 1.1).
 abstract final class V3Fonts {
-  /// 제목·버튼
+  /// 제목·버튼·본문·설명 (한글은 모두 이 글꼴)
   static const jua = 'Jua';
 
   /// 영단어·숫자
   static const fredoka = 'Fredoka';
 
-  /// 본문
+  /// Jua·Fredoka 에 없는 기호(×·· 등)를 채우는 대체 글꼴. 본문도 이제 Jua 를 쓴다 (글꼴 통일).
   static const gowun = 'GowunDodum';
 
   /// Jua에는 ×·· 같은 기호가, Fredoka에는 한글이 없다. 빠진 글자는 Gowun Dodum으로 채운다.
@@ -58,8 +58,8 @@ abstract final class V3Fonts {
 abstract final class V3Text {
   static const title = TextStyle(fontFamily: V3Fonts.jua, fontFamilyFallback: V3Fonts.fallback, fontSize: 22, height: 1.2, color: V3Colors.cocoa);
   static const button = TextStyle(fontFamily: V3Fonts.jua, fontFamilyFallback: V3Fonts.fallback, fontSize: 16, height: 1.2, color: V3Colors.cocoa);
-  static const body = TextStyle(fontFamily: V3Fonts.gowun, fontSize: 15, height: 1.4, color: V3Colors.cocoa);
-  static const caption = TextStyle(fontFamily: V3Fonts.gowun, fontSize: 13, height: 1.3, color: V3Colors.cocoaMuted);
+  static const body = TextStyle(fontFamily: V3Fonts.jua, fontFamilyFallback: V3Fonts.fallback, fontSize: 15, height: 1.4, color: V3Colors.cocoa);
+  static const caption = TextStyle(fontFamily: V3Fonts.jua, fontFamilyFallback: V3Fonts.fallback, fontSize: 13, height: 1.3, color: V3Colors.cocoaMuted);
 
   /// 영단어·숫자. 굵기는 가변 글꼴 축(wght)으로 준다.
   static TextStyle word(double size, {FontWeight weight = FontWeight.w600, Color color = V3Colors.cocoa}) => TextStyle(

@@ -375,7 +375,7 @@ class ZoomableGridState extends State<ZoomableGrid> with TickerProviderStateMixi
                             ),
                             // 고른 단어만 밝게: 나머지 격자는 어둡게·살짝 흐리게 (격자와 같이 확대·이동한다)
                             Positioned.fill(
-                              child: GridSpotlight(hole: _spotlightHole(), radius: _cell * 0.24),
+                              child: GridSpotlight(hole: _spotlightHole(), radius: _cell * 0.24, cell: _cell),
                             ),
                           ],
                         ),

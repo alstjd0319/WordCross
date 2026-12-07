@@ -86,16 +86,17 @@ extension WordCrossThemeX on BuildContext {
 }
 
 abstract final class AppTheme {
-  /// v3 글꼴: 제목·버튼 Jua, 영단어·숫자 Fredoka, 본문 Gowun Dodum.
+  /// v3 글꼴: 영단어·숫자는 Fredoka, 그 밖의 한글(제목·버튼·본문·설명)은 모두 Jua (교수님 5주차 피드백: 글꼴 통일).
+  /// Gowun Dodum 은 Jua·Fredoka 에 없는 기호를 채우는 대체 글꼴로만 쓴다.
   static const _textTheme = TextTheme(
     displaySmall: TextStyle(fontFamily: V3Fonts.fredoka, fontFamilyFallback: V3Fonts.fallback, fontSize: 36, height: 44 / 36, fontWeight: FontWeight.w700),
     titleLarge: TextStyle(fontFamily: V3Fonts.jua, fontFamilyFallback: V3Fonts.fallback, fontSize: 24, height: 32 / 24),
     titleMedium: TextStyle(fontFamily: V3Fonts.jua, fontFamilyFallback: V3Fonts.fallback, fontSize: 18, height: 24 / 18),
-    bodyLarge: TextStyle(fontFamily: V3Fonts.gowun, fontSize: 15, height: 22 / 15),
-    bodyMedium: TextStyle(fontFamily: V3Fonts.gowun, fontSize: 15, height: 22 / 15),
+    bodyLarge: TextStyle(fontFamily: V3Fonts.jua, fontFamilyFallback: V3Fonts.fallback, fontSize: 15, height: 22 / 15),
+    bodyMedium: TextStyle(fontFamily: V3Fonts.jua, fontFamilyFallback: V3Fonts.fallback, fontSize: 15, height: 22 / 15),
     labelLarge: TextStyle(fontFamily: V3Fonts.jua, fontFamilyFallback: V3Fonts.fallback, fontSize: 15, height: 20 / 15),
-    bodySmall: TextStyle(fontFamily: V3Fonts.gowun, fontSize: 13, height: 18 / 13),
-    labelSmall: TextStyle(fontFamily: V3Fonts.gowun, fontSize: 12, height: 16 / 12),
+    bodySmall: TextStyle(fontFamily: V3Fonts.jua, fontFamilyFallback: V3Fonts.fallback, fontSize: 13, height: 18 / 13),
+    labelSmall: TextStyle(fontFamily: V3Fonts.jua, fontFamilyFallback: V3Fonts.fallback, fontSize: 12, height: 16 / 12),
   );
 
   /// 입력칸 높이. 손그림 그림자를 입력칸 뒤에 같은 크기로 깔 때 쓴다 (shared/widgets.dart).
@@ -137,7 +138,8 @@ abstract final class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      fontFamily: V3Fonts.gowun,
+      fontFamily: V3Fonts.jua,
+      fontFamilyFallback: V3Fonts.fallback,
       scaffoldBackgroundColor: AppColors.background,
       textTheme: textTheme,
       extensions: const [WordCrossColors.light],
@@ -185,13 +187,13 @@ abstract final class AppTheme {
         fillColor: AppColors.surface,
         // 15px 글자(줄 높이 22) + 위아래 15 = 52 (fieldHeight)
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-        hintStyle: const TextStyle(fontFamily: V3Fonts.gowun, color: AppColors.textMuted),
+        hintStyle: const TextStyle(fontFamily: V3Fonts.jua, fontFamilyFallback: V3Fonts.fallback, color: AppColors.textMuted),
         border: field(AppColors.outline),
         enabledBorder: field(AppColors.outline),
         focusedBorder: field(AppColors.primary, 2.5),
         errorBorder: field(AppColors.error),
         focusedErrorBorder: field(AppColors.error, 2.5),
-        errorStyle: const TextStyle(fontFamily: V3Fonts.gowun, color: AppColors.error, fontSize: 13),
+        errorStyle: const TextStyle(fontFamily: V3Fonts.jua, fontFamilyFallback: V3Fonts.fallback, color: AppColors.error, fontSize: 13),
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: AppColors.text,

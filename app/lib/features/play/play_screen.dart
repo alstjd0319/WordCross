@@ -212,7 +212,7 @@ class _PlayView extends ConsumerWidget {
   void _showResult(BuildContext context, PlayState state, AttemptResult r) {
     context.go(
       Routes.resultPath(state.puzzle.id),
-      extra: ResultArgs(puzzleId: state.puzzle.id, level: state.puzzle.level, result: r),
+      extra: ResultArgs(puzzleId: state.puzzle.id, level: state.puzzle.level, result: r, justSubmitted: true),
     );
   }
 
@@ -360,23 +360,42 @@ class _Header extends StatelessWidget {
 }
 
 /// 진행 게이지: 끝낸 단어(맞힘·정답 공개) / 전체 단어. 이름표를 붙여 게이지인 것을 알 수 있게 한다 (교수님 5주차 피드백).
+/// 복습 카드 화면도 같은 모양으로 쓴다 ([unit] '장').
 class ProgressGauge extends StatelessWidget {
-  const ProgressGauge({super.key, required this.done, required this.total});
+  const ProgressGauge({
+    super.key,
+    required this.done,
+    required this.total,
+    this.unit = '단어',
+    this.gaugeKey = const ValueKey('play-progress'),
+  });
 
   final int done;
   final int total;
 
+  /// 개수 뒤에 붙는 말. 예: 3 / 20 단어
+  final String unit;
+
+  /// 게이지 줄의 키 (테스트에서 찾는다).
+  final Key gaugeKey;
+
   /// 차지하는 높이. 격자 위 빈 곳이 이보다 좁으면 격자 위에 따로 자리를 둔다.
   static const height = 22.0;
+
+  /// 이보다 많으면 칸이 너무 좁아 눈금을 그리지 않는다 (지금 퍼즐은 최대 30단어 안팎).
+  static const maxTicks = 40;
+
+  /// 눈금 키 (테스트에서 찾는다).
+  static const ticksKey = ValueKey('gauge-ticks');
 
   @override
   Widget build(BuildContext context) {
     final value = total == 0 ? 0.0 : done / total;
     return Semantics(
-      label: '진행 $done / $total 단어',
+      label: '진행 $done / $total $unit',
       excludeSemantics: true,
       child: SizedBox(
-        key: const ValueKey('play-progress'),
+        key: gaugeKey,
         height: height,
         child: Row(
           children: [
@@ -388,14 +407,22 @@ class ProgressGauge extends StatelessWidget {
                 decoration: v3Box(radius: 6, borderWidth: 1.5, shadow: false),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(6),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: AnimatedFractionallySizedBox(
-                      duration: const Duration(milliseconds: 300),
-                      curve: Curves.easeOutCubic,
-                      widthFactor: value.clamp(0, 1),
-                      child: const ColoredBox(color: V3Colors.mint, child: SizedBox.expand()),
-                    ),
+                  // 눈금은 막대 전체 폭에 그린다 (찬 부분만이 아니라).
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: AnimatedFractionallySizedBox(
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeOutCubic,
+                          widthFactor: value.clamp(0, 1),
+                          child: const ColoredBox(color: V3Colors.mint, child: SizedBox.expand()),
+                        ),
+                      ),
+                      // 단어(카드)마다 한 칸: 칸 사이 눈금 (사용자 결정, 12/07)
+                      if (total > 1 && total <= maxTicks) CustomPaint(key: ticksKey, painter: GaugeTicks(total)),
+                    ],
                   ),
                 ),
               ),
@@ -403,13 +430,34 @@ class ProgressGauge extends StatelessWidget {
             const SizedBox(width: 8),
             FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text('$done / $total 단어', style: V3Text.button.copyWith(fontSize: 13, color: V3Colors.cocoaMuted)),
+              child: Text('$done / $total $unit', style: V3Text.button.copyWith(fontSize: 13, color: V3Colors.cocoaMuted)),
             ),
           ],
         ),
       ),
     );
   }
+}
+
+/// 게이지를 [count]칸으로 나누는 눈금. 테두리와 같은 갈색을 옅게.
+class GaugeTicks extends CustomPainter {
+  GaugeTicks(this.count);
+
+  final int count;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = V3Colors.cocoa.withValues(alpha: 0.35)
+      ..strokeWidth = 1;
+    for (var i = 1; i < count; i++) {
+      final x = (size.width * i / count).roundToDouble() + 0.5;
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(GaugeTicks old) => old.count != count;
 }
 
 /// 확인(3주차)과 글자 힌트·정답 공개(4주차, 지금은 자리만).

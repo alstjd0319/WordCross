@@ -23,6 +23,9 @@ enum AttemptError {
 
   /// 서버에 아직 그 함수가 없음 (글자 힌트·정답 공개·오답 노트 RPC가 만들어지기 전).
   notReady('아직 서버에 준비되지 않은 기능이에요.'),
+
+  /// 복습 카드의 단어가 오답 노트에서 빠졌거나 이미 숙달됨 (`not_in_wrong_notes`, `already_mastered`). 그 카드는 넘긴다.
+  cardGone('오답 노트에서 빠졌거나 이미 숙달한 단어예요.'),
   unknown('요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.');
 
   const AttemptError(this.message);
