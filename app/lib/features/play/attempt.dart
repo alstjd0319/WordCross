@@ -445,9 +445,10 @@ class PuzzleProgress {
 
 /// 홈의 오늘의 퍼즐 (`get_today_puzzle`). 날짜(한국 시간)마다 초급·중급에서 하나, 모두에게 같다.
 class TodayPuzzle {
-  const TodayPuzzle({required this.puzzleId, this.progress = PuzzleProgress.none});
+  const TodayPuzzle({required this.puzzleId, this.progress = PuzzleProgress.none, this.serverNow});
 
-  /// `{date, puzzle: {id, level, rows, cols, word_count} | null, status: new|in_progress|finished, best_score, attempt_id}`
+  /// `{date, puzzle: {id, level, rows, cols, word_count} | null, status: new|in_progress|finished, best_score, attempt_id,
+  /// server_now}`
   factory TodayPuzzle.fromJson(Map<String, dynamic> j) {
     final puzzle = j['puzzle'] as Map?;
     final best = (j['best_score'] as num?)?.toInt();
@@ -458,12 +459,16 @@ class TodayPuzzle {
         'finished' => PuzzleProgress(status: PuzzleStatus.finished, bestScore: best),
         _ => PuzzleProgress.none,
       },
+      serverNow: DateTime.tryParse(j['server_now'] as String? ?? ''),
     );
   }
 
   /// 공개된 초급·중급 퍼즐이 없으면 null.
   final String? puzzleId;
   final PuzzleProgress progress;
+
+  /// 서버 기준 지금 시각 (#34). 앱을 켜고 퍼즐을 열기 전에도 서버 시계를 맞춘다. 옛 서버·로컬 모드는 null.
+  final DateTime? serverNow;
 }
 
 /// 최근에 끝낸 풀이 하나 (`get_my_records`의 `recent[]`).
@@ -495,7 +500,7 @@ class RecentRecord {
 
 /// 홈의 내 기록 (`get_my_records`): 연속 학습 일수와 최근에 끝낸 풀이 (최신 순, 최대 5개).
 class MyRecords {
-  const MyRecords({this.streakDays = 0, this.recent = const []});
+  const MyRecords({this.streakDays = 0, this.recent = const [], this.serverNow});
 
   factory MyRecords.fromJson(Map<String, dynamic> j) => MyRecords(
         streakDays: _int(j['streak_days']),
@@ -503,6 +508,7 @@ class MyRecords {
           for (final r in (j['recent'] as List? ?? const []).cast<Map>())
             if (r['puzzle_id'] != null && r['finished_at'] != null) RecentRecord.fromJson(r.cast<String, dynamic>()),
         ],
+        serverNow: DateTime.tryParse(j['server_now'] as String? ?? ''),
       );
 
   static const empty = MyRecords();
@@ -510,4 +516,7 @@ class MyRecords {
   /// 퍼즐을 하나 이상 끝낸 날이 이어진 일수 (한국 시간). 오늘 아직 안 풀었어도 어제까지 이어졌으면 유지.
   final int streakDays;
   final List<RecentRecord> recent;
+
+  /// 서버 기준 지금 시각 (#34). 앱을 켜고 퍼즐을 열기 전에도 서버 시계를 맞춘다. 옛 서버·로컬 모드는 null.
+  final DateTime? serverNow;
 }
