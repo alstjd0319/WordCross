@@ -246,6 +246,21 @@ void main() {
     });
   });
 
+  testWidgets('게이지는 단어마다 한 칸으로 눈금을 나눈다', (tester) async {
+    Future<void> pump(int total) => tester.pumpWidget(
+          MaterialApp(home: Scaffold(body: SizedBox(width: 300, child: ProgressGauge(done: 1, total: total)))),
+        );
+    await pump(20);
+    final ticks = tester.widget<CustomPaint>(find.byKey(ProgressGauge.ticksKey));
+    expect((ticks.painter! as GaugeTicks).count, 20);
+    // 1칸만 찼어도 눈금은 막대 전체 폭에 그린다
+    expect(tester.getSize(find.byKey(ProgressGauge.ticksKey)).width, greaterThan(100));
+    await pump(1); // 한 칸이면 나눌 선이 없다
+    expect(find.byKey(ProgressGauge.ticksKey), findsNothing);
+    await pump(ProgressGauge.maxTicks + 1); // 너무 많으면 그리지 않는다
+    expect(find.byKey(ProgressGauge.ticksKey), findsNothing);
+  });
+
   test('ProgressGauge 는 끝낸 단어 비율을 그린다', () {
     expect(const ProgressGauge(done: 3, total: 19).done, 3);
     expect(newAttempts(), isA<FlakyAttempts>());

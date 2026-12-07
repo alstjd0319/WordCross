@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+import 'package:wordcross/app/theme.dart';
 import 'package:wordcross/features/auth/auth_providers.dart';
 import 'package:wordcross/features/auth/fake_auth_repository.dart';
 import 'package:wordcross/features/my_page/my_page_screen.dart';
@@ -174,6 +175,10 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('wrong-start-review')));
       await tester.pumpAndSettle();
       expect(find.text('복습 1 / 2'), findsOneWidget);
+      // 풀이 화면과 같은 이름표 달린 게이지 (끝낸 카드 / 전체)
+      final gauge = find.byKey(const ValueKey('review-progress'));
+      expect(find.descendant(of: gauge, matching: find.text('진행')), findsOneWidget);
+      expect(find.descendant(of: gauge, matching: find.text('0 / 2 장')), findsOneWidget);
       // 정답은 처음에 가려져 있다
       expect(find.byKey(const ValueKey('review-answer')), findsNothing);
       expect(find.byKey(const ValueKey('review-known')), findsNothing);
@@ -184,6 +189,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('review-known')));
       await tester.pumpAndSettle();
       expect(find.text('복습 2 / 2'), findsOneWidget);
+      expect(find.descendant(of: gauge, matching: find.text('1 / 2 장')), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('review-reveal')));
       await tester.pumpAndSettle();
@@ -289,5 +295,12 @@ void main() {
     await container.read(notifySettingsProvider.notifier).save(const NotifySettings(enabled: false));
     expect(await container.read(reviewReminderProvider.future), isNull);
     expect(scheduler.scheduled.last, isNull);
+  });
+
+  test('글꼴 통일: 본문·설명도 제목·버튼과 같은 Jua (영단어·숫자만 Fredoka)', () {
+    expect([V3Text.title, V3Text.button, V3Text.body, V3Text.caption].map((t) => t.fontFamily).toSet(), {V3Fonts.jua});
+    final theme = AppTheme.light;
+    expect([theme.textTheme.bodyLarge, theme.textTheme.bodyMedium, theme.textTheme.bodySmall, theme.textTheme.labelSmall].map((t) => t!.fontFamily).toSet(), {V3Fonts.jua});
+    expect(V3Text.word(16).fontFamily, V3Fonts.fredoka);
   });
 }

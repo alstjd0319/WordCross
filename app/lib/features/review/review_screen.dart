@@ -11,6 +11,7 @@ import '../auth/login_expired.dart';
 import '../play/attempt.dart' show newRequestId;
 import '../play/attempt_repository.dart';
 import '../play/play_providers.dart';
+import '../play/play_screen.dart' show ProgressGauge;
 import '../play/puzzle_repository.dart';
 import 'review_reminder.dart';
 import 'study.dart';
@@ -185,7 +186,8 @@ class _ReviewSessionState extends ConsumerState<_ReviewSession> {
             ],
           ),
           const SizedBox(height: 12),
-          _Bar(value: _index / _cards.length),
+          // 풀이 화면과 같은 이름표 달린 게이지: 끝낸 카드 / 전체 카드 (교수님 5주차 피드백)
+          ProgressGauge(done: _index, total: _cards.length, unit: '장', gaugeKey: const ValueKey('review-progress')),
           const SizedBox(height: 12),
           Expanded(child: _CardView(card: card, revealed: _revealed, onReveal: () => setState(() => _revealed = true))),
           const SizedBox(height: 8),
@@ -394,31 +396,6 @@ class _Finished extends StatelessWidget {
           const SizedBox(height: 24),
           _Button(key: const ValueKey('review-close'), label: '오답 노트로', color: V3Colors.peach, onTap: onClose),
         ],
-      ),
-    );
-  }
-}
-
-class _Bar extends StatelessWidget {
-  const _Bar({required this.value});
-
-  final double value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 12,
-      decoration: v3Box(radius: 6, borderWidth: 1.5, shadow: false),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(6),
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: AnimatedFractionallySizedBox(
-            duration: const Duration(milliseconds: 250),
-            widthFactor: value.clamp(0, 1),
-            child: const ColoredBox(color: V3Colors.mint, child: SizedBox.expand()),
-          ),
-        ),
       ),
     );
   }
