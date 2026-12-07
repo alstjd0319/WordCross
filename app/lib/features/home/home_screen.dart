@@ -29,7 +29,9 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final now = (clock ?? DateTime.now)();
+    // 지금 시각: 서버 기준 ([serverNowProvider]). 기기 시계를 바꿔도 "오늘·n일 전"이 서버와 같게 보인다.
+    final DateTime Function() serverNow = ref.watch(serverNowProvider);
+    final now = (clock ?? serverNow)();
     // 홈이 처음 불러오는 목록·기록에서 로그인이 풀린 것을 알면 로그인 화면으로 보낸다.
     void onLoad(AsyncValue<Object?> v) {
       if (v.error case PuzzleFailure(loginExpired: true)) expireLogin(context, ref);
@@ -363,12 +365,18 @@ class _RecentRow extends StatelessWidget {
             Expanded(child: Text(puzzleTitle(record.puzzleId, level), style: V3Text.button.copyWith(fontSize: 16))),
             Text('${record.score}점', style: V3Text.button.copyWith(fontSize: 16)),
             const SizedBox(width: 12),
+            // 기록 시간: 제목·점수와 같은 글꼴(Jua)에 옅은 회색. 중요도가 낮은 정보라 눈에 덜 띄게 (교수님 5주차 피드백).
             SizedBox(
-              width: 44,
-              child: Text(
-                relativeDay(record.finishedAt, now),
-                textAlign: TextAlign.end,
-                style: V3Text.caption.copyWith(fontSize: 12),
+              width: 48,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  relativeDay(record.finishedAt, now),
+                  key: ValueKey('home-recent-day-${record.attemptId}'),
+                  maxLines: 1,
+                  style: V3Text.button.copyWith(fontSize: 13, color: V3Colors.faint),
+                ),
               ),
             ),
             const Icon(Icons.chevron_right, size: 20, color: V3Colors.cocoaMuted),

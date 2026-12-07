@@ -56,7 +56,11 @@ final puzzleProvider = FutureProvider.autoDispose.family<PuzzleData, String>(
 /// 퍼즐 id → 내 풀이 상태 (퍼즐 목록의 완료·푸는 중 표시). 풀이를 시작하거나 제출하면 다시 받는다.
 /// 불러오지 못하면 목록은 표시 없이 그대로 보인다.
 final puzzleProgressProvider = FutureProvider<Map<String, PuzzleProgress>>(
-  (ref) async => PuzzleProgress.fromRecords(await ref.watch(myAttemptsProvider.future)),
+  // "푸는 중"인지(시작 후 24시간)는 서버 기준 지금 시각으로 본다. 기기 시계를 바꿔도 서버와 같게.
+  (ref) async {
+    final records = await ref.watch(myAttemptsProvider.future);
+    return PuzzleProgress.fromRecords(records, now: ref.watch(serverNowProvider)());
+  },
   retry: _retryUnlessPuzzleFailure,
 );
 
@@ -97,32 +101,56 @@ void invalidateMyRecords(Ref ref) {
   ref.invalidate(myRecordsProvider);
 }
 
-/// 기기 시계가 서버 시계보다 얼마나 빠른지. 새 풀이를 시작할 때마다 잰다 (서버가 준 시작 시각 ≈ 받은 순간).
-/// 풀이 화면의 시계가 서버 시작 시각에 이만큼 더해 센다. 기기 시계가 틀려도 새로 시작하면 0:00부터 보이게 하려는 것.
-final serverClockOffsetProvider = NotifierProvider<ServerClockOffset, Duration>(ServerClockOffset.new);
+/// 서버 시계 (교수님 5주차 피드백: 에뮬레이터 시간을 바꿔 서버 시간과 다르게 테스트).
+///
+/// 풀이 중 응답마다 오는 서버 시각(`server_now`)을 받은 순간을 기준점으로 잡고, 그 뒤로는 기기의 단조 시계
+/// (스톱워치, 기기 시계를 바꿔도 영향 없음)로 흐른 시간을 더해 지금 서버 시각을 낸다.
+/// 서버 시각이 없는 응답(로컬 모드)은 새 풀이를 시작할 때의 서버 시작 시각으로 잡는다 (받은 순간 ≈ 시작 시각).
+/// 기준점이 없으면 기기 시계를 쓴다.
+/// 풀이 시계, 퍼즐 목록의 "푸는 중"(24시간), 홈의 "오늘·n일 전", 오답 노트의 복습일이 이것을 쓴다.
+final serverClockProvider = NotifierProvider<ServerClock, ({DateTime server, Duration at})?>(ServerClock.new);
 
-class ServerClockOffset extends Notifier<Duration> {
-  ServerClockOffset({this.clock = DateTime.now});
+class ServerClock extends Notifier<({DateTime server, Duration at})?> {
+  ServerClock({this.deviceClock = DateTime.now, Stopwatch? stopwatch}) : _watch = stopwatch ?? (Stopwatch()..start());
 
-  /// 테스트에서 지금 시각을 고정한다.
-  final DateTime Function() clock;
+  /// 기준점이 없을 때 쓰는 기기 시계. 테스트에서 고정한다.
+  final DateTime Function() deviceClock;
+  final Stopwatch _watch;
 
   @override
-  Duration build() => Duration.zero;
+  ({DateTime server, Duration at})? build() => null;
 
-  /// 서버가 방금 정한 시각 [serverNow]를 받았을 때 부른다.
-  void measure(DateTime serverNow) => state = clock().difference(serverNow);
+  /// 지금 서버 시각.
+  DateTime now() {
+    final anchor = state;
+    return anchor == null ? deviceClock() : anchor.server.add(_watch.elapsed - anchor.at);
+  }
+
+  /// 서버가 방금 정한 시각 [serverNow]를 받았을 때 부른다. 응답이 오가는 시간 때문에 잴 때마다 몇 밀리초씩
+  /// 다르므로, 지금 계산과 1초 넘게 다를 때만 기준점을 바꾼다 (그때마다 목록·홈·오답 노트가 다시 계산되지 않게).
+  void measure(DateTime serverNow) {
+    if (state != null && (now().difference(serverNow)).abs() < const Duration(seconds: 1)) return;
+    state = (server: serverNow, at: _watch.elapsed);
+  }
 }
+
+/// 지금 서버 시각을 내는 함수 ([serverClockProvider]).
+/// 기준점이 바뀔 때마다 새 함수를 돌려준다. 같은 메서드 참조(`notifier.now`)는 늘 같은 값으로 보여서,
+/// 이것을 watch 하는 퍼즐 목록 상태 등이 다시 계산되지 않기 때문이다.
+final serverNowProvider = Provider<DateTime Function()>((ref) {
+  ref.watch(serverClockProvider);
+  final clock = ref.read(serverClockProvider.notifier);
+  return () => clock.now();
+});
 
 /// 퍼즐 id → 서버 풀이 기록. 풀이 화면을 열 때 시작하고(진행 중이면 이어 풀고), 화면을 떠나면 버린다.
 final attemptProvider = FutureProvider.autoDispose.family<AttemptStart, String>(
   (ref, puzzleId) async {
     final start = await ref.watch(attemptRepositoryProvider).start(puzzleId);
-    if (!start.resumed) {
-      invalidateMyRecords(ref);
-      final startedAt = start.startedAt;
-      if (startedAt != null) ref.read(serverClockOffsetProvider.notifier).measure(startedAt);
-    }
+    if (!start.resumed) invalidateMyRecords(ref);
+    // 서버 시각이 오면 이어 풀 때도 잰다. 없으면 새로 시작할 때만 시작 시각으로 잰다.
+    final serverNow = start.live?.serverNow ?? (start.resumed ? null : start.startedAt);
+    if (serverNow != null) ref.read(serverClockProvider.notifier).measure(serverNow);
     return start;
   },
   retry: _retryUnlessPuzzleFailure,
@@ -160,6 +188,7 @@ class PlayController extends Notifier<PlaySession> {
     return PlaySession(
       board: board,
       attemptId: attempt.attemptId,
+      live: attempt.live,
       notice: attempt.resumed
           ? PlayNotice(board.doneWordCount == 0 ? '풀던 기록을 이어서 풀어요.' : '이어서 풀어요. 맞힌 단어 ${board.doneWordCount}개를 불러왔어요.')
           : null,
@@ -224,9 +253,11 @@ class PlayController extends Notifier<PlaySession> {
       _pending = null;
       final wasDone = state.board.progressOf(request.clue).done;
       final board = state.board.applyCheck(request.clue, r);
+      _measure(r.live);
       state = state.copyWith(
         board: board,
         checking: false,
+        live: () => r.live,
         notice: () => _checkNotice(r, board, wasDone: wasDone),
         // 틀렸으면 화면이 그 단어 칸을 빨갛게 흔든다 (같은 오답을 다시 내도).
         wrongClueId: r.correct || r.revealed ? null : request.clue.id,
@@ -277,9 +308,11 @@ class PlayController extends Notifier<PlaySession> {
       // 받은 칸은 잠기므로, 이어서 칠 수 있게 다음 빈칸으로 옮긴다.
       final board = state.board.applyLetterHint(clue, h).skipLocked();
       final left = board.progressOf(clue).hintsLeft;
+      _measure(h.live);
       state = state.copyWith(
         board: board,
         checking: false,
+        live: () => h.live,
         notice: () => PlayNotice('${h.index + 1}번째 글자는 ${h.letter}예요. 맞히면 −20점 (힌트 $left번 남음)'),
       );
     } on AttemptFailure catch (e) {
@@ -306,6 +339,8 @@ class PlayController extends Notifier<PlaySession> {
       state = state.copyWith(
         board: board,
         checking: false,
+        // 정답 공개 응답은 철자만 받으므로 점수는 격자 상태로 계산한다 (공개한 단어는 0점이라 총점은 그대로).
+        live: () => null,
         notice: () => PlayNotice('정답은 ${word.toUpperCase()}예요. 이 단어는 0점이고 오답 노트에 들어가요.'),
       );
     } on AttemptFailure catch (e) {
@@ -354,4 +389,10 @@ class PlayController extends Notifier<PlaySession> {
   }
 
   Future<void> retry() async => _retry?.call();
+
+  /// 응답의 서버 시각으로 기기 시계 차이를 다시 잰다.
+  void _measure(LiveStats? live) {
+    final now = live?.serverNow;
+    if (now != null) ref.read(serverClockProvider.notifier).measure(now);
+  }
 }

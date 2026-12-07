@@ -38,7 +38,11 @@ class _WrongNotesScreenState extends ConsumerState<WrongNotesScreen> {
   WrongFilter _filter = WrongFilter.all;
   final _open = <int>{};
 
-  DateTime get _now => (widget.clock ?? DateTime.now)();
+  /// 지금 시각: 서버 기준 ([serverNowProvider]). 기기 시계를 바꿔도 복습일이 서버와 같게 보인다.
+  DateTime get _now {
+    final DateTime Function() serverNow = ref.watch(serverNowProvider);
+    return (widget.clock ?? serverNow)();
+  }
 
   Future<void> _refresh() => ref.refresh(wrongWordsProvider.future).catchError((_) => <WrongWord>[]);
 

@@ -130,12 +130,10 @@ class _PlayView extends ConsumerWidget {
               _Header(
                 session: session,
                 attempt: ref.watch(attemptProvider(puzzleId)).value,
-                clockOffset: ref.watch(serverClockOffsetProvider),
+                serverNow: ref.watch(serverNowProvider),
                 onClose: () => _confirmLeave(context, session),
                 onSubmit: session.canSubmit ? () => _submit(context, state, play) : null,
               ),
-              const SizedBox(height: 10),
-              _Progress(value: state.puzzle.clues.isEmpty ? 0 : state.doneWordCount / state.puzzle.clues.length),
               const SizedBox(height: 10),
               // 격자 + 힌트 말풍선 + 아래 줄(이전·다음 단어, 안내, 확대).
               // 확대하면 고른 단어가 화면 가운데로 따라온다. 확인 결과 같은 안내는 아래 줄의 안내 문구 자리에 보인다.
@@ -151,6 +149,9 @@ class _PlayView extends ConsumerWidget {
                   wrongTick: session.wrongTick,
                   wrongClueId: session.wrongClueId,
                   onDeselect: play.deselect,
+                  // 진행 게이지: 제목줄과 격자 사이 빈 곳의 가운데 (교수님 5주차 피드백)
+                  topBar: ProgressGauge(done: state.doneWordCount, total: state.puzzle.clues.length),
+                  topBarHeight: ProgressGauge.height,
                 ),
               ),
               const SizedBox(height: 10),
@@ -268,7 +269,7 @@ class _Header extends StatelessWidget {
   const _Header({
     required this.session,
     required this.attempt,
-    required this.clockOffset,
+    required this.serverNow,
     required this.onClose,
     required this.onSubmit,
   });
@@ -276,8 +277,8 @@ class _Header extends StatelessWidget {
   final PlaySession session;
   final AttemptStart? attempt;
 
-  /// 기기 시계 − 서버 시계 ([serverClockOffsetProvider]).
-  final Duration clockOffset;
+  /// 지금 서버 시각 ([serverNowProvider]). 기기 시계를 바꿔도 풀이 시계가 튀지 않는다.
+  final DateTime Function() serverNow;
   final VoidCallback onClose;
   final VoidCallback? onSubmit;
 
@@ -314,11 +315,27 @@ class _Header extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: Text(state.puzzle.title, style: V3Text.title, maxLines: 1),
               ),
-              // 맞힌 단어 / 전체 단어
+              // 지금까지 점수 (교수님 5주차 피드백: 실시간으로 점수 확인). 맞히면 바로 오른다.
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
-                child: Text('${state.doneWordCount} / ${state.puzzle.clues.length} 단어', style: V3Text.caption, maxLines: 1),
+                child: Semantics(
+                  label: '지금 점수 ${session.score}점, 만점 ${session.maxScore}점',
+                  excludeSemantics: true,
+                  child: Text.rich(
+                    key: const ValueKey('play-score'),
+                    TextSpan(
+                      children: [
+                        TextSpan(text: '${commaNumber(session.score)}점', style: V3Text.button.copyWith(fontSize: 15)),
+                        TextSpan(
+                          text: ' / ${commaNumber(session.maxScore)}',
+                          style: V3Text.button.copyWith(fontSize: 13, color: V3Colors.faint),
+                        ),
+                      ],
+                    ),
+                    maxLines: 1,
+                  ),
+                ),
               ),
             ],
           ),
@@ -326,7 +343,8 @@ class _Header extends StatelessWidget {
         ElapsedClock(
           // 다시 시작하면(새 기록) 처음부터 센다.
           key: ValueKey(attempt?.attemptId),
-          since: attempt?.startedAt?.add(clockOffset),
+          since: attempt?.startedAt,
+          clock: serverNow,
         ),
         const SizedBox(width: 6),
         _V3Button(
@@ -341,24 +359,53 @@ class _Header extends StatelessWidget {
   }
 }
 
-class _Progress extends StatelessWidget {
-  const _Progress({required this.value});
+/// 진행 게이지: 끝낸 단어(맞힘·정답 공개) / 전체 단어. 이름표를 붙여 게이지인 것을 알 수 있게 한다 (교수님 5주차 피드백).
+class ProgressGauge extends StatelessWidget {
+  const ProgressGauge({super.key, required this.done, required this.total});
 
-  final double value;
+  final int done;
+  final int total;
+
+  /// 차지하는 높이. 격자 위 빈 곳이 이보다 좁으면 격자 위에 따로 자리를 둔다.
+  static const height = 22.0;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 12,
-      decoration: v3Box(radius: 6, borderWidth: 1.5, shadow: false),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(6),
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: FractionallySizedBox(
-            widthFactor: value.clamp(0, 1),
-            child: const ColoredBox(color: V3Colors.mint, child: SizedBox.expand()),
-          ),
+    final value = total == 0 ? 0.0 : done / total;
+    return Semantics(
+      label: '진행 $done / $total 단어',
+      excludeSemantics: true,
+      child: SizedBox(
+        key: const ValueKey('play-progress'),
+        height: height,
+        child: Row(
+          children: [
+            FittedBox(fit: BoxFit.scaleDown, child: Text('진행', style: V3Text.button.copyWith(fontSize: 13))),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Container(
+                height: 12,
+                decoration: v3Box(radius: 6, borderWidth: 1.5, shadow: false),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: AnimatedFractionallySizedBox(
+                      duration: const Duration(milliseconds: 300),
+                      curve: Curves.easeOutCubic,
+                      widthFactor: value.clamp(0, 1),
+                      child: const ColoredBox(color: V3Colors.mint, child: SizedBox.expand()),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('$done / $total 단어', style: V3Text.button.copyWith(fontSize: 13, color: V3Colors.cocoaMuted)),
+            ),
+          ],
         ),
       ),
     );
