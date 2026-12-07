@@ -15,6 +15,10 @@ class WordCrossApp extends ConsumerWidget {
       title: 'WordCross',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      // 시간 선택 창 같은 기본 창(취소·확인·시·분 등)을 한국어로.
+      locale: const Locale('ko'),
+      supportedLocales: const [Locale('ko')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: ref.watch(routerProvider),
       builder: (context, child) {
         if (!localMode) return child!;

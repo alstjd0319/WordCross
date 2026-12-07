@@ -212,7 +212,7 @@ class _PlayView extends ConsumerWidget {
   void _showResult(BuildContext context, PlayState state, AttemptResult r) {
     context.go(
       Routes.resultPath(state.puzzle.id),
-      extra: ResultArgs(puzzleId: state.puzzle.id, level: state.puzzle.level, result: r),
+      extra: ResultArgs(puzzleId: state.puzzle.id, level: state.puzzle.level, result: r, justSubmitted: true),
     );
   }
 

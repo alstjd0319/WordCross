@@ -8,7 +8,8 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'review_reminder.dart';
 
-/// 실제 기기 알림 (flutter_local_notifications). Android 13 이상은 처음 예약할 때 알림 권한을 묻는다.
+/// 실제 기기 알림 (flutter_local_notifications). 예약할 때는 권한을 묻지 않는다.
+/// Android 13 이상의 알림 권한은 [requestPermission]을 부르는 곳(제출 뒤 안내 창, 마이페이지 알림 설정)에서만 묻는다.
 ///
 /// 정확한 시각 권한(exact alarm)이 필요 없는 "대략 그 시각" 방식으로 예약한다. 복습 알림은 몇 분 늦어도 괜찮고,
 /// 정확한 시각 권한은 스토어 심사 대상이라서다.
@@ -49,18 +50,40 @@ class LocalReminderScheduler implements ReminderScheduler {
   /// 앱을 켤 때 부른다 (알림을 눌러 켜졌는지 알아내려고).
   Future<void> start() => _init();
 
+  AndroidFlutterLocalNotificationsPlugin? get _android =>
+      _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+
+  @override
+  Future<bool> notificationsAllowed() async {
+    try {
+      await _init();
+      return await _android?.areNotificationsEnabled() ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  @override
+  Future<bool> requestPermission() async {
+    try {
+      await _init();
+      final android = _android;
+      if (android != null) return await android.requestNotificationsPermission() ?? false;
+      final ios = _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
+      if (ios != null) return await ios.requestPermissions(alert: true, badge: false, sound: true) ?? false;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   @override
   Future<void> schedule(DateTime? at, {String title = '', String body = ''}) async {
     try {
       await _init();
       await _plugin.cancel(id: _id);
       if (at == null) return;
-      await _plugin
-          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-          ?.requestNotificationsPermission();
-      await _plugin
-          .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()
-          ?.requestPermissions(alert: true, badge: false, sound: true);
+      // 권한이 없어도 예약은 둔다. 나중에 허용하면 그대로 뜬다.
       await _plugin.zonedSchedule(
         id: _id,
         scheduledDate: tz.TZDateTime.from(at, tz.local),

@@ -43,6 +43,13 @@ abstract interface class ReminderScheduler {
 
   /// 알림을 눌러 앱을 열었을 때 알린다 (앱이 꺼져 있다 켜진 경우 포함).
   Stream<void> get taps;
+
+  /// 기기 알림이 허용돼 있는지. 묻지 않고 확인만 한다. 알 수 없으면 true.
+  Future<bool> notificationsAllowed();
+
+  /// 기기 알림 권한을 묻는다 (Android 13 이상은 시스템 창). 허용됐으면 true.
+  /// 앱을 켤 때가 아니라 사용자가 알림과 관련된 일을 할 때만 부른다 (12/07: 켜자마자 설명 없이 묻던 것을 고침).
+  Future<bool> requestPermission();
 }
 
 class NoReminderScheduler implements ReminderScheduler {
@@ -53,9 +60,28 @@ class NoReminderScheduler implements ReminderScheduler {
 
   @override
   Stream<void> get taps => const Stream.empty();
+
+  @override
+  Future<bool> notificationsAllowed() async => true;
+
+  @override
+  Future<bool> requestPermission() async => true;
 }
 
 final reminderSchedulerProvider = Provider<ReminderScheduler>((ref) => const NoReminderScheduler());
+
+/// 기기 알림이 허용돼 있는지 (마이페이지에서 꺼져 있으면 안내). 권한을 물은 뒤 다시 받는다.
+final notificationsAllowedProvider = FutureProvider<bool>((ref) => ref.watch(reminderSchedulerProvider).notificationsAllowed());
+
+/// 이번 실행에서 알림 권한 안내 창을 이미 보였는지. 같은 실행 중에는 다시 묻지 않는다.
+class ReminderPromptShown extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void mark() => state = true;
+}
+
+final reminderPromptShownProvider = NotifierProvider<ReminderPromptShown, bool>(ReminderPromptShown.new);
 
 /// 지금 예약한 복습 알림 시각 (없으면 null). 하단 메뉴 화면이 watch 해서 로그인한 동안 늘 최신으로 둔다.
 final reviewReminderProvider = FutureProvider<DateTime?>(

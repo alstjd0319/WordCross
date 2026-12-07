@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+import 'package:wordcross/app/router.dart';
+import 'package:wordcross/features/play/attempt.dart';
+import 'package:wordcross/features/play/result_screen.dart';
 import 'package:wordcross/app/theme.dart';
 import 'package:wordcross/features/auth/auth_providers.dart';
 import 'package:wordcross/features/auth/fake_auth_repository.dart';
@@ -30,6 +33,19 @@ class RecordingScheduler implements ReminderScheduler {
 
   @override
   Stream<void> get taps => const Stream.empty();
+
+  /// 기기 알림 허용 여부 (테스트에서 바꾼다).
+  bool allowed = true;
+  int asked = 0;
+
+  @override
+  Future<bool> notificationsAllowed() async => allowed;
+
+  @override
+  Future<bool> requestPermission() async {
+    asked++;
+    return allowed;
+  }
 }
 
 void main() {
@@ -217,12 +233,12 @@ void main() {
   });
 
   group('마이페이지', () {
-    Future<FakeAttemptRepository> openMyPage(WidgetTester tester) async {
+    Future<FakeAttemptRepository> openMyPage(WidgetTester tester, {ReminderScheduler? reminders}) async {
       final puzzles = FakePuzzleRepository(puzzles: testPuzzles);
       final repo = FakeAttemptRepository(puzzles, isCorrect: testIsCorrect);
       final a = await repo.start('beg-001');
       await repo.finish(a.attemptId);
-      await openHome(tester, attempts: repo, puzzles: puzzles);
+      await openHome(tester, attempts: repo, puzzles: puzzles, reminders: reminders);
       await tester.tap(find.text('마이페이지').last);
       await tester.pumpAndSettle();
       return repo;
@@ -253,6 +269,45 @@ void main() {
       expect(tester.widget<InkWell>(find.byKey(const ValueKey('notify-time'))).onTap, isNull);
     });
 
+    testWidgets('기기 알림이 막혀 있으면 알리고, 알림을 켤 때 권한을 묻는다', (tester) async {
+      final scheduler = RecordingScheduler()..allowed = false;
+      await openMyPage(tester, reminders: scheduler);
+      expect(scheduler.asked, 0); // 앱을 켜고 화면을 옮겨도 묻지 않는다
+      final list = find.descendant(of: find.byType(MyPageScreen), matching: find.byType(Scrollable)).first;
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('notify-blocked')), 200, scrollable: list);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('기기 알림이 꺼져 있어'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('notify-switch'))); // 끄기: 묻지 않는다
+      await tester.pumpAndSettle();
+      expect(scheduler.asked, 0);
+      expect(find.byKey(const ValueKey('notify-blocked')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('notify-switch'))); // 켜기: 묻는다
+      await tester.pumpAndSettle();
+      expect(scheduler.asked, 1);
+      expect(find.textContaining('휴대폰 설정'), findsOneWidget); // 여전히 막혀 있으면 설정에서 켜라고
+
+      scheduler.allowed = true;
+      await tester.tap(find.byKey(const ValueKey('notify-blocked')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('notify-blocked')), findsNothing);
+    });
+
+    testWidgets('알림 시간 창은 한국어 (취소·확인)', (tester) async {
+      await openMyPage(tester);
+      final list = find.descendant(of: find.byType(MyPageScreen), matching: find.byType(Scrollable)).first;
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('notify-time')), 200, scrollable: list);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('notify-time')));
+      await tester.pumpAndSettle();
+      expect(find.text('복습 알림 시간'), findsOneWidget);
+      expect(find.text('취소'), findsOneWidget);
+      expect(find.text('확인'), findsOneWidget);
+      expect(find.text('Cancel'), findsNothing);
+      await tester.tap(find.text('취소'));
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('출처 및 라이선스를 연다', (tester) async {
       await openMyPage(tester);
       final list = find.descendant(of: find.byType(MyPageScreen), matching: find.byType(Scrollable)).first;
@@ -262,6 +317,53 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('credits')), findsOneWidget);
       expect(find.textContaining('Tatoeba'), findsOneWidget);
+    });
+  });
+
+  group('제출 뒤 알림 권한 안내', () {
+    Future<(RecordingScheduler, AttemptResult)> openResult(WidgetTester tester, {required bool allowed, required bool justSubmitted}) async {
+      final scheduler = RecordingScheduler()..allowed = allowed;
+      final puzzles = FakePuzzleRepository(puzzles: testPuzzles);
+      final repo = FakeAttemptRepository(puzzles, isCorrect: testIsCorrect);
+      final a = await repo.start('beg-001');
+      final result = await repo.finish(a.attemptId); // 못 푼 단어가 오답 노트로 들어간다
+      await openHome(tester, attempts: repo, puzzles: puzzles, reminders: scheduler);
+      ProviderScope.containerOf(tester.element(find.byType(MaterialApp))).read(routerProvider).push(
+            Routes.resultPath('beg-001'),
+            extra: ResultArgs(puzzleId: 'beg-001', level: 'beginner', result: result, justSubmitted: justSubmitted),
+          );
+      await tester.pumpAndSettle();
+      return (scheduler, result);
+    }
+
+    testWidgets('기기 알림이 막혀 있으면 설명하고, 받겠다고 하면 그때 권한을 묻는다 (한 번만)', (tester) async {
+      final (scheduler, _) = await openResult(tester, allowed: false, justSubmitted: true);
+      expect(find.text('복습 알림을 받을까요?'), findsOneWidget);
+      expect(scheduler.asked, 0); // 설명 창이 먼저, 시스템 창은 아직
+      await tester.tap(find.text('알림 받기'));
+      await tester.pumpAndSettle();
+      expect(scheduler.asked, 1);
+      // 같은 실행에서 다시 제출해도 또 묻지 않는다
+      await tester.tap(find.byTooltip('닫기'));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('나중에를 누르면 묻지 않는다', (tester) async {
+      final (scheduler, _) = await openResult(tester, allowed: false, justSubmitted: true);
+      await tester.tap(find.text('나중에'));
+      await tester.pumpAndSettle();
+      expect(scheduler.asked, 0);
+      expect(find.text('복습 알림을 받을까요?'), findsNothing);
+    });
+
+    testWidgets('이미 허용했거나, 최근 기록에서 다시 볼 때는 안내하지 않는다', (tester) async {
+      await openResult(tester, allowed: true, justSubmitted: true);
+      expect(find.text('복습 알림을 받을까요?'), findsNothing);
+    });
+
+    testWidgets('최근 기록에서 다시 보는 결과에는 안내하지 않는다', (tester) async {
+      await openResult(tester, allowed: false, justSubmitted: false);
+      expect(find.text('복습 알림을 받을까요?'), findsNothing);
     });
   });
 
@@ -291,6 +393,7 @@ void main() {
     expect(at, isNotNull);
     expect((at!.hour, at.minute), (20, 0)); // 기본 저녁 8시
     expect(scheduler.scheduled, [at]);
+    expect(scheduler.asked, 0); // 예약하면서 권한을 묻지 않는다
 
     await container.read(notifySettingsProvider.notifier).save(const NotifySettings(enabled: false));
     expect(await container.read(reviewReminderProvider.future), isNull);

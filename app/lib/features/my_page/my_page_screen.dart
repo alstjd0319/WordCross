@@ -7,6 +7,8 @@ import '../auth/auth_providers.dart';
 import '../auth/auth_repository.dart';
 import '../auth/login_expired.dart';
 import '../play/attempt_repository.dart';
+import '../review/reminder_permission.dart';
+import '../review/review_reminder.dart';
 import '../review/study.dart';
 import '../review/study_providers.dart';
 import 'stats_section.dart';
@@ -173,6 +175,8 @@ class _NotifyCard extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(notifySettingsProvider.notifier).save(next);
+      // 알림을 켜거나 시간을 바꾸면 그때 기기 알림 권한을 묻는다 (앱을 켤 때는 묻지 않는다).
+      if (next.enabled && context.mounted) await ensureReminderPermission(context, ref);
     } on AttemptFailure catch (e) {
       if (!context.mounted) return;
       if (e.error == AttemptError.notAuthenticated) return expireLogin(context, ref);
@@ -187,6 +191,8 @@ class _NotifyCard extends ConsumerWidget {
     final settings = ref.watch(notifySettingsProvider);
     final s = settings.value ?? const NotifySettings();
     final ready = settings.hasValue;
+    // 알림은 켰는데 기기 알림이 막혀 있으면 알림이 오지 않는다. 눌러서 허용하게 한다.
+    final blocked = s.enabled && ref.watch(notificationsAllowedProvider).value == false;
     return V3Card(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       child: Column(
@@ -237,6 +243,30 @@ class _NotifyCard extends ConsumerWidget {
               ),
             ),
           ),
+          if (blocked)
+            Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                key: const ValueKey('notify-blocked'),
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => ensureReminderPermission(context, ref),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.notifications_off_outlined, size: 18, color: AppColors.error),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          '기기 알림이 꺼져 있어 알림이 오지 않아요. 눌러서 허용하기',
+                          style: V3Text.caption.copyWith(color: AppColors.error),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
