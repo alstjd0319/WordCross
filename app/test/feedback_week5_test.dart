@@ -9,6 +9,7 @@ import 'package:wordcross/features/play/fake_attempt_repository.dart';
 import 'package:wordcross/features/play/fake_puzzle_repository.dart';
 import 'package:wordcross/features/play/play_providers.dart';
 import 'package:wordcross/features/play/play_screen.dart';
+import 'package:wordcross/features/play/widgets/grid_spotlight.dart';
 import 'package:wordcross/features/play/widgets/puzzle_grid.dart';
 import 'package:wordcross/features/wrong_notes/wrong_word.dart';
 
@@ -211,6 +212,18 @@ void main() {
       expect(PuzzleProgress.fromRecords([record], now: started.add(const Duration(hours: 23)))['beg-001']?.status, PuzzleStatus.inProgress);
       // 기기 시계가 하루 빨라 25시간 지난 것처럼 보이면 시작 전으로 보인다 → 그래서 서버 기준 시각을 쓴다
       expect(PuzzleProgress.fromRecords([record], now: started.add(const Duration(hours: 25)))['beg-001'], isNull);
+    });
+  });
+
+  group('스포트라이트 경계', () {
+    testWidgets('노란 테두리 선 없이, 칸 크기에 맞춰 넓게 번진다', (tester) async {
+      await openPlay(tester);
+      expect(find.byKey(const ValueKey('grid-spotlight-hole')), findsNothing); // 경계를 또렷하게 하던 선은 없다
+      final spot = tester.widget<GridSpotlight>(find.byType(GridSpotlight));
+      final shade = tester.widget<CustomPaint>(find.byKey(const ValueKey('grid-spotlight-shade'))).painter! as SpotlightShade;
+      expect(shade.holeSigma, closeTo(GridSpotlight.holeSigmaFor(spot.cell), 0.01));
+      expect(shade.holeSigma, greaterThanOrEqualTo(GridSpotlight.edgeSigma)); // 예전(4px)보다 좁지 않게
+      expect(GridSpotlight.holeSigmaFor(44), closeTo(6.6, 0.01)); // 칸이 크면(9×9 격자) 그만큼 넓게
     });
   });
 
