@@ -81,7 +81,10 @@ final todayPuzzleProvider = FutureProvider<TodayPuzzle?>(
   (ref) async {
     final repository = ref.watch(attemptRepositoryProvider);
     final userId = await ref.watch(currentUserProvider.selectAsync((u) => u?.id));
-    return userId == null ? null : repository.todayPuzzle();
+    if (userId == null) return null;
+    final today = await repository.todayPuzzle();
+    _measureServerClock(ref, today.serverNow);
+    return today;
   },
   retry: _retryUnlessPuzzleFailure,
 );
@@ -91,10 +94,19 @@ final myRecordsProvider = FutureProvider<MyRecords>(
   (ref) async {
     final repository = ref.watch(attemptRepositoryProvider);
     final userId = await ref.watch(currentUserProvider.selectAsync((u) => u?.id));
-    return userId == null ? MyRecords.empty : repository.myRecords();
+    if (userId == null) return MyRecords.empty;
+    final records = await repository.myRecords();
+    _measureServerClock(ref, records.serverNow);
+    return records;
   },
   retry: _retryUnlessPuzzleFailure,
 );
+
+/// 홈 응답(`get_today_puzzle` · `get_my_records`)의 서버 시각으로 서버 시계를 맞춘다.
+/// 앱을 켜면 홈이 이 둘을 먼저 받으므로, 퍼즐을 열기 전에도 홈·목록·오답 노트의 시간이 서버 기준이 된다.
+void _measureServerClock(Ref ref, DateTime? serverNow) {
+  if (serverNow != null) ref.read(serverClockProvider.notifier).measure(serverNow);
+}
 
 /// 내 풀이 기록이 바뀜 (풀이 시작·제출): 목록 상태와 홈 값을 다시 받게 한다.
 void invalidateMyRecords(Ref ref) {
@@ -105,7 +117,7 @@ void invalidateMyRecords(Ref ref) {
 
 /// 서버 시계 (교수님 5주차 피드백: 에뮬레이터 시간을 바꿔 서버 시간과 다르게 테스트).
 ///
-/// 풀이 중 응답마다 오는 서버 시각(`server_now`)을 받은 순간을 기준점으로 잡고, 그 뒤로는 기기의 단조 시계
+/// 서버 응답(풀이 중 응답, 홈의 내 기록·오늘의 퍼즐)에 오는 서버 시각(`server_now`)을 받은 순간을 기준점으로 잡고, 그 뒤로는 기기의 단조 시계
 /// (스톱워치, 기기 시계를 바꿔도 영향 없음)로 흐른 시간을 더해 지금 서버 시각을 낸다.
 /// 서버 시각이 없는 응답(로컬 모드)은 새 풀이를 시작할 때의 서버 시작 시각으로 잡는다 (받은 순간 ≈ 시작 시각).
 /// 기준점이 없으면 기기 시계를 쓴다.

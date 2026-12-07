@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordcross/app/theme.dart';
+import 'package:wordcross/features/auth/auth_providers.dart';
+import 'package:wordcross/features/auth/auth_repository.dart';
 import 'package:wordcross/features/play/attempt.dart';
 import 'package:wordcross/features/play/fake_attempt_repository.dart';
 import 'package:wordcross/features/play/fake_puzzle_repository.dart';
@@ -213,6 +215,34 @@ void main() {
       // 기기 시계가 하루 빨라 25시간 지난 것처럼 보이면 시작 전으로 보인다 → 그래서 서버 기준 시각을 쓴다
       expect(PuzzleProgress.fromRecords([record], now: started.add(const Duration(hours: 25)))['beg-001'], isNull);
     });
+
+    test('홈 응답(오늘의 퍼즐·내 기록)의 server_now 를 읽고, 없으면 null', () {
+      final t = TodayPuzzle.fromJson({'puzzle_id': 'beg-001', 'server_now': '2026-12-07T03:00:00Z'});
+      expect(t.serverNow, DateTime.utc(2026, 12, 7, 3));
+      final r = MyRecords.fromJson({'streak_days': 2, 'recent': [], 'server_now': '2026-12-07T03:00:00Z'});
+      expect(r.serverNow, DateTime.utc(2026, 12, 7, 3));
+      expect(TodayPuzzle.fromJson({'puzzle_id': null}).serverNow, isNull);
+      expect(MyRecords.fromJson({'streak_days': 0, 'recent': []}).serverNow, isNull);
+    });
+
+    for (final which in ['오늘의 퍼즐', '내 기록']) {
+      test('앱을 켜고 홈이 $which 을 받으면, 퍼즐을 열기 전에도 서버 시계를 맞춘다', () async {
+        final server = DateTime.now().toUtc().add(const Duration(days: 1));
+        final container = ProviderContainer(overrides: [
+          currentUserProvider.overrideWith((ref) => Stream.value(const AppUser(id: 'u1', email: 'u1@test'))),
+          attemptRepositoryProvider.overrideWithValue(_HomeClockAttempts(server)),
+        ]);
+        addTearDown(container.dispose);
+        expect(container.read(serverNowProvider)().difference(DateTime.now()).inHours, 0);
+        // 홈 화면처럼 계속 지켜본다 (지켜보는 곳이 없으면 로그인 정보를 받기 전에 정리된다)
+        if (which == '오늘의 퍼즐') {
+          await container.listen(todayPuzzleProvider.future, (_, _) {}).read();
+        } else {
+          await container.listen(myRecordsProvider.future, (_, _) {}).read();
+        }
+        expect(container.read(serverNowProvider)().difference(DateTime.now()).inHours, inInclusiveRange(23, 24));
+      });
+    }
   });
 
   group('스포트라이트 경계', () {
@@ -278,4 +308,18 @@ void main() {
     expect(const ProgressGauge(done: 3, total: 19).done, 3);
     expect(newAttempts(), isA<FlakyAttempts>());
   });
+}
+
+
+/// 홈 응답에 서버 시각(기기보다 [serverNow] 만큼 다른)을 붙여 주는 저장소.
+class _HomeClockAttempts extends FakeAttemptRepository {
+  _HomeClockAttempts(this.serverNow) : super(FakePuzzleRepository(puzzles: testPuzzles));
+
+  final DateTime serverNow;
+
+  @override
+  Future<TodayPuzzle> todayPuzzle() async => TodayPuzzle(puzzleId: 'beg-001', serverNow: serverNow);
+
+  @override
+  Future<MyRecords> myRecords() async => MyRecords(serverNow: serverNow);
 }

@@ -97,6 +97,8 @@ supabase db push              # migrations/ 를 실제 프로젝트에 반영
 - `server_now`, `elapsed_sec`: 서버 기준 지금 시각과 시작 후 지난 초. 기기 시계가 틀려도 풀이 시계를 맞출 수 있음
   (이어 풀기 포함). 예: 화면 시계 = `elapsed_sec` + 응답을 받은 뒤 흐른 시간
 - 같은 `p_request_id` 로 다시 보내 이전 결과를 받을 때도 이 값들은 그때 새로 계산됨
+- 홈의 `get_my_records` · `get_today_puzzle` 응답에도 `server_now` 가 온다. 앱을 켜자마자(퍼즐을 열기 전에도) 서버 시각을 맞출 수 있음.
+  `get_wrong_words` 는 응답이 배열이라 넣지 않음 (홈을 먼저 부르므로 그 값을 쓰면 됨)
 
 ### `start_attempt` 반환
 

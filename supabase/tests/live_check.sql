@@ -68,4 +68,24 @@ select public.t_ok(not has_function_privilege('authenticated', 'public.check_wor
                    and not has_function_privilege('anon', 'public.check_word(bigint, bigint, text, uuid)', 'execute'),
                    '내부 함수는 앱에서 못 부름, 바깥 함수만');
 
+-- 홈 응답에도 서버 시각 (기존 값은 그대로)
+set role authenticated;
+select set_config('request.jwt.claim.sub', '99999999-0000-0000-0000-000000000009', false) \gset x_
+select public.get_my_records() as r \gset
+select public.get_today_puzzle() as t \gset
+select public.t_ok(abs(extract(epoch from (:'r'::jsonb ->> 'server_now')::timestamptz - now())) < 5
+                   and :'r'::jsonb ? 'streak_days' and :'r'::jsonb ? 'puzzles' and :'r'::jsonb ? 'recent',
+                   '내 기록: server_now 추가, 기존 값 그대로');
+select public.t_ok(abs(extract(epoch from (:'t'::jsonb ->> 'server_now')::timestamptz - now())) < 5
+                   and :'t'::jsonb ? 'puzzle' and :'t'::jsonb ? 'status' and :'t'::jsonb ? 'date',
+                   '오늘의 퍼즐: server_now 추가, 기존 값 그대로');
+select public.t_ok(jsonb_typeof(public.get_wrong_words()) = 'array', '오답 노트는 그대로 배열');
+reset role;
+set role anon;
+select public.t_raises($q$select public.get_my_records()$q$, 'permission denied', '비로그인: 내 기록 불가');
+reset role;
+select public.t_ok(not has_function_privilege('authenticated', 'public.get_my_records_core()', 'execute')
+                   and not has_function_privilege('authenticated', 'public.get_today_puzzle_core()', 'execute'),
+                   '내 기록·오늘의 퍼즐 내부 함수는 앱에서 못 부름');
+
 \echo 'live_check: 모두 통과'
