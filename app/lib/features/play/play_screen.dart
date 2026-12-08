@@ -109,7 +109,7 @@ class _PlayView extends ConsumerWidget {
     final state = session.board;
     final play = ref.read(playProvider(puzzleId).notifier);
     ref.listen(playProvider(puzzleId), (prev, next) {
-      if (prev?.result == null && next.result != null) _showResult(context, state, next.result!);
+      if (prev?.result == null && next.result != null) _showResult(context, state, next.attemptId, next.result!);
       if (prev?.end == null && next.end != null) _onEnd(context, ref, next.end!);
     });
 
@@ -209,9 +209,9 @@ class _PlayView extends ConsumerWidget {
   }
 
   /// 결과 화면으로. 풀이 화면은 닫히고, 결과에서 뒤로 가면 퍼즐 목록으로 간다.
-  void _showResult(BuildContext context, PlayState state, AttemptResult r) {
+  void _showResult(BuildContext context, PlayState state, int attemptId, AttemptResult r) {
     context.go(
-      Routes.resultPath(state.puzzle.id),
+      Routes.resultPath(state.puzzle.id, attemptId: attemptId, submitted: true),
       extra: ResultArgs(puzzleId: state.puzzle.id, level: state.puzzle.level, result: r, justSubmitted: true),
     );
   }

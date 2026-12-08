@@ -76,6 +76,22 @@ final myAttemptsProvider = FutureProvider<List<AttemptRecord>>(
   retry: _retryUnlessPuzzleFailure,
 );
 
+/// 이번 실행에서 제출한 풀이의 결과 (풀이 번호 → 결과). 결과 화면이 넘겨받은 값을 잃었을 때 쓴다.
+class ResultCache extends Notifier<Map<int, AttemptResult>> {
+  @override
+  Map<int, AttemptResult> build() => const {};
+
+  void put(int attemptId, AttemptResult result) => state = {...state, attemptId: result};
+}
+
+final resultCacheProvider = NotifierProvider<ResultCache, Map<int, AttemptResult>>(ResultCache.new);
+
+/// 지난 풀이의 결과 (끝낸 기록에 finish_attempt 를 다시 부르면 같은 결과). 결과 화면이 넘겨받은 값이 없을 때.
+final pastResultProvider = FutureProvider.autoDispose.family<AttemptResult, int>(
+  (ref, attemptId) => ref.watch(attemptRepositoryProvider).finish(attemptId),
+  retry: _retryUnlessPuzzleFailure,
+);
+
 /// 홈의 오늘의 퍼즐 (서버가 날짜마다 고름). 풀이를 시작하거나 제출하면 다시 받는다.
 final todayPuzzleProvider = FutureProvider<TodayPuzzle?>(
   (ref) async {
@@ -366,6 +382,7 @@ class PlayController extends Notifier<PlaySession> {
   }
 
   /// 제출: 퍼즐을 끝낸다. 못 푼 단어가 있으면 화면이 먼저 확인 창을 띄운다.
+  /// 결과는 [resultCacheProvider]에도 남겨 결과 화면이 결과 값을 잃어도 다시 받지 않고 보이게 한다.
   Future<void> submit() async {
     if (!state.canSubmit) return;
     final attemptId = state.attemptId;
@@ -373,6 +390,7 @@ class PlayController extends Notifier<PlaySession> {
     try {
       final result = await ref.read(attemptRepositoryProvider).finish(attemptId);
       if (!ref.mounted || state.attemptId != attemptId) return;
+      ref.read(resultCacheProvider.notifier).put(attemptId, result);
       state = state.copyWith(submitting: false, result: result);
       ref.invalidate(wrongWordsProvider);
       ref.invalidate(myStatsProvider);

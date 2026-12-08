@@ -163,6 +163,35 @@ void main() {
       expect(find.text('퍼즐 완료!'), findsNothing);
     });
 
+    testWidgets('제출 직후 라우터가 주소를 다시 읽어 결과 값을 잃어도 결과 화면이 그대로다 (12/08 오류)', (tester) async {
+      await openPlay(tester);
+      await solveSomeAndSubmit(tester);
+      expect(find.text('퍼즐 완료!'), findsOneWidget);
+      final score = scoreText(tester);
+      final router = ProviderScope.containerOf(tester.element(find.byType(MaterialApp))).read(routerProvider);
+      final uri = router.routerDelegate.currentConfiguration.uri;
+      expect(uri.queryParameters['attempt'], isNotNull); // 주소에 풀이 번호가 있다
+      // 실제 기기에서 일어난 일: go_router 가 주소를 다시 읽으며 extra(결과 값)를 잃는다
+      router.go(uri.toString());
+      await tester.pumpAndSettle();
+      expect(find.text('퍼즐 완료!'), findsOneWidget);
+      expect(scoreText(tester), score);
+      expect(find.byType(PuzzleCard), findsNothing);
+    });
+
+    testWidgets('주소에 풀이 번호만 있으면(앱을 다시 켠 경우 등) 그 결과를 다시 받아 보여 준다', (tester) async {
+      final repo = newAttempts();
+      final a = await repo.inner.start('beg-001');
+      final result = await repo.inner.finish(a.attemptId);
+      await openPlay(tester, attempts: repo);
+      ProviderScope.containerOf(tester.element(find.byType(MaterialApp)))
+          .read(routerProvider)
+          .go(Routes.resultPath('beg-001', attemptId: a.attemptId));
+      await tester.pumpAndSettle();
+      expect(find.text('퍼즐 완료!'), findsOneWidget);
+      expect(scoreText(tester), '${result.score}');
+    });
+
     testWidgets('결과 값 없이 주소로만 들어오면 퍼즐 목록으로 보낸다', (tester) async {
       await openPlay(tester);
       ProviderScope.containerOf(tester.element(find.byType(MaterialApp))).read(routerProvider).go(Routes.resultPath('beg-001'));

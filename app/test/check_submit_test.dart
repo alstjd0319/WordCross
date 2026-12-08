@@ -16,6 +16,7 @@ import 'package:wordcross/features/play/widgets/hint_bubble.dart';
 import 'package:wordcross/features/play/widgets/letter_keyboard.dart';
 import 'package:wordcross/features/play/widgets/puzzle_grid.dart';
 import 'package:wordcross/features/puzzles/puzzle_list_screen.dart';
+import 'package:wordcross/features/review/review_reminder.dart';
 import 'package:wordcross/features/wrong_notes/wrong_word.dart';
 
 import 'fixtures/test_puzzles.dart';
@@ -115,7 +116,7 @@ FlakyAttempts newAttempts() =>
 
 /// 로그인한 상태로 beg-001 풀이 화면을 연다.
 /// [select]가 false 면 퍼즐을 연 그대로 (단어를 고르지 않은 상태) 둔다.
-Future<FlakyAttempts> openPlay(WidgetTester tester, {FlakyAttempts? attempts, bool select = true}) async {
+Future<FlakyAttempts> openPlay(WidgetTester tester, {FlakyAttempts? attempts, bool select = true, ReminderScheduler? reminders}) async {
   final repo = attempts ?? newAttempts();
   final auth = FakeAuthRepository();
   addTearDown(auth.dispose);
@@ -126,6 +127,7 @@ Future<FlakyAttempts> openPlay(WidgetTester tester, {FlakyAttempts? attempts, bo
         authRepositoryProvider.overrideWithValue(auth),
         puzzleRepositoryProvider.overrideWithValue(FakePuzzleRepository(puzzles: testPuzzles)),
         attemptRepositoryProvider.overrideWithValue(repo),
+        if (reminders != null) reminderSchedulerProvider.overrideWithValue(reminders),
       ],
       child: const WordCrossApp(),
     ),
