@@ -9,7 +9,10 @@ import 'study_providers.dart';
 
 /// 복습 알림 (5주차, 기획서 4장: 하루 1회 이하, 사용자가 정한 시간에 로컬 알림).
 ///
-/// 예약은 늘 한 개만 둔다. 앱을 열 때, 제출·복습으로 오답 노트가 바뀔 때, 알림 설정을 바꿀 때 다시 계산한다.
+/// 예약은 늘 한 개만 둔다. [nextReminderAt]부터 **매일 같은 시각에 되풀이**한다 (12/08: 한 번 울리고 나면 다음 날 알림이
+/// 걸리지 않아, 앱을 열지 않으면 다시 부르지 못했다). 복습할 단어가 남아 있는 동안 매일 하루 한 번 울린다.
+/// 앱을 열 때·앱으로 돌아올 때, 제출·복습으로 오답 노트가 바뀔 때, 알림 설정을 바꿀 때 다시 계산해서
+/// 다 복습했으면 다음 복습일로 옮기거나 지운다.
 /// 알림 시각에 복습할 단어가 있을 때만 알린다: 지금 복습할 단어가 있으면 다음 알림 시간,
 /// 없으면 가장 이른 복습일이 지난 뒤의 첫 알림 시간.
 DateTime? nextReminderAt({
@@ -30,15 +33,13 @@ DateTime? nextReminderAt({
   return candidate.isBefore(first) ? first : candidate;
 }
 
-/// 알림 문구. 오늘 알림이고 지금 복습할 단어 수를 알면 그 수를 넣는다.
-String reminderBody({required DateTime at, required DateTime now, required int dueCount}) {
-  final sameDay = at.year == now.year && at.month == now.month && at.day == now.day;
-  return sameDay && dueCount > 0 ? '오늘 복습할 단어가 $dueCount개 있어요. 복습 카드로 다시 만나 봐요.' : '복습할 단어가 기다리고 있어요. 복습 카드로 다시 만나 봐요.';
-}
+/// 알림 제목·문구. 매일 되풀이하는 알림이라 그날그날 달라지는 단어 수는 넣지 않는다.
+const reminderTitle = 'WordCross 복습 시간이에요';
+const reminderText = '복습할 단어가 기다리고 있어요. 복습 카드로 다시 만나 봐요.';
 
 /// 기기 알림 예약. main 에서 실제 구현(flutter_local_notifications)으로 덮어쓴다. 테스트·기본값은 아무것도 하지 않는다.
 abstract interface class ReminderScheduler {
-  /// 예약을 [at]으로 바꾼다. null 이면 예약을 지운다.
+  /// 예약을 [at]부터 매일 같은 시각에 울리도록 바꾼다. null 이면 예약을 지운다.
   Future<void> schedule(DateTime? at, {String title, String body});
 
   /// 알림을 눌러 앱을 열었을 때 알린다 (앱이 꺼져 있다 켜진 경우 포함).
@@ -98,13 +99,8 @@ final reviewReminderProvider = FutureProvider<DateTime?>(
       return null;
     }
     final deck = await ref.watch(studyRepositoryProvider).reviewCards(limit: 1);
-    final now = DateTime.now();
-    final at = nextReminderAt(settings: settings, now: now, dueCount: deck.dueCount, nextReviewAt: deck.nextReviewAt);
-    await scheduler.schedule(
-      at,
-      title: 'WordCross 복습 시간이에요',
-      body: at == null ? '' : reminderBody(at: at, now: now, dueCount: deck.dueCount),
-    );
+    final at = nextReminderAt(settings: settings, now: DateTime.now(), dueCount: deck.dueCount, nextReviewAt: deck.nextReviewAt);
+    await scheduler.schedule(at, title: reminderTitle, body: reminderText);
     return at;
   },
   // 실패하면(연결 끊김 등) 지금 예약을 그대로 두고, 다음에 앱을 열거나 오답 노트가 바뀔 때 다시 계산한다.

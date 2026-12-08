@@ -27,9 +27,13 @@ import 'wrong_notes_test.dart' show openWrongNotes, ww;
 /// 예약 요청을 기록하는 알림.
 class RecordingScheduler implements ReminderScheduler {
   final scheduled = <DateTime?>[];
+  final bodies = <String>[];
 
   @override
-  Future<void> schedule(DateTime? at, {String title = '', String body = ''}) async => scheduled.add(at);
+  Future<void> schedule(DateTime? at, {String title = '', String body = ''}) async {
+    scheduled.add(at);
+    bodies.add(body);
+  }
 
   @override
   Stream<void> get taps => const Stream.empty();
@@ -179,9 +183,8 @@ void main() {
       expect(nextReminderAt(settings: at8.copyWith(enabled: false), now: morning, dueCount: 5), isNull);
     });
 
-    test('문구: 오늘 알림이면 단어 수를 넣는다', () {
-      expect(reminderBody(at: DateTime(2026, 12, 7, 20), now: morning, dueCount: 3), contains('3개'));
-      expect(reminderBody(at: DateTime(2026, 12, 8, 20), now: morning, dueCount: 3), isNot(contains('3개')));
+    test('문구: 매일 되풀이하므로 날마다 달라지는 단어 수는 넣지 않는다', () {
+      expect(reminderText, isNot(contains(RegExp(r'[0-9]'))));
     });
   });
 
@@ -308,6 +311,20 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('뒤에 내려 두었던 앱으로 돌아오면 복습 알림을 다시 예약한다 (알림이 울린 뒤에도 이어지게)', (tester) async {
+      final scheduler = RecordingScheduler();
+      await openMyPage(tester, reminders: scheduler);
+      final before = scheduler.scheduled.length;
+      expect(before, greaterThan(0));
+      expect(scheduler.bodies.last, reminderText); // 매일 되풀이: 날마다 달라지는 단어 수는 넣지 않는다
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      expect(scheduler.scheduled.length, before); // 내려 두는 동안은 그대로
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(scheduler.scheduled.length, greaterThan(before));
+    });
+
     testWidgets('출처 및 라이선스를 연다', (tester) async {
       await openMyPage(tester);
       final list = find.descendant(of: find.byType(MyPageScreen), matching: find.byType(Scrollable)).first;
@@ -398,7 +415,7 @@ void main() {
     await container.read(notifySettingsProvider.notifier).save(const NotifySettings(enabled: false));
     expect(await container.read(reviewReminderProvider.future), isNull);
     expect(scheduler.scheduled.last, isNull);
-  });
+  });
 
   test('글꼴 통일: 본문·설명도 제목·버튼과 같은 Jua (영단어·숫자만 Fredoka)', () {
     expect([V3Text.title, V3Text.button, V3Text.body, V3Text.caption].map((t) => t.fontFamily).toSet(), {V3Fonts.jua});

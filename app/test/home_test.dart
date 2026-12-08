@@ -209,7 +209,7 @@ void main() {
       await tester.tap(find.byTooltip('닫기'));
       await tester.pumpAndSettle();
       expect(find.byType(ResultScreen), findsNothing);
-      expect(find.text('오늘도 한 판 풀어 볼까요?'), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-list')), findsOneWidget); // 홈으로 돌아옴 (끝까지 내려 둔 채라 맨 위 인사는 화면 밖일 수 있음)
     });
 
     testWidgets('결과를 못 불러오면 알린다', (tester) async {

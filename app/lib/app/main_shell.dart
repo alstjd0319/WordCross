@@ -11,7 +11,7 @@ import 'theme.dart';
 /// 하단 메뉴(홈 · 퍼즐 · 오답 노트 · 마이페이지)가 있는 화면 틀.
 ///
 /// 로그인한 동안 늘 떠 있으므로 복습 알림 예약([reviewReminderProvider])을 여기서 최신으로 두고,
-/// 알림을 누르면 오답 노트 탭으로 간다.
+/// 알림을 누르면 오답 노트 탭으로 간다. 뒤에 내려 두었던 앱으로 돌아오면 예약과 기기 알림 허용 여부를 다시 읽는다.
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key, required this.shell});
 
@@ -21,12 +21,21 @@ class MainShell extends ConsumerStatefulWidget {
   ConsumerState<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends ConsumerState<MainShell> {
+class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserver {
   StreamSubscription<void>? _taps;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    ref
+      ..invalidate(reviewReminderProvider)
+      ..invalidate(notificationsAllowedProvider); // 휴대폰 설정에서 알림을 켜고 돌아왔을 수 있다
+  }
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _taps = ref.read(reminderSchedulerProvider).taps.listen((_) {
       if (mounted) context.go(Routes.wrongNotes);
     });
@@ -34,6 +43,7 @@ class _MainShellState extends ConsumerState<MainShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _taps?.cancel();
     super.dispose();
   }
