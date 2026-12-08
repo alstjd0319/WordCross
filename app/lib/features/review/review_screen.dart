@@ -24,7 +24,7 @@ import 'study_providers.dart';
 ///
 /// 카드: 상자, 한국어 뜻(없으면 영어 정의), 빈칸 예문. 아래 키보드로 단어를 입력해 확인한다.
 /// - 맞히면 알았음, 두 번 틀리거나 "모르겠어요"를 누르면 몰랐음. 힌트를 쓰고 맞혀도 알았음 (12/08 결정).
-/// - 힌트는 예문 해설(`example_ko`)을 연다. 해설이 없는 단어는 첫 글자를 알려 준다.
+/// - 힌트는 누를 때만 칸이 열려 예문 해설(`example_ko`)을 보여 준다. 해설이 없는 단어는 첫 글자를 알려 준다.
 /// - "다음 카드"를 누를 때 서버(`review_word`)가 Leitner 상자를 옮긴다 (기획서 4장):
 ///   1번 상자 알았음 → 2번 상자, 3일 뒤 / 2번 상자 알았음 → 숙달 / 몰랐음 → 1번 상자, 내일.
 ///
@@ -408,14 +408,16 @@ class _CardView extends StatelessWidget {
                     const SizedBox(height: 12),
                     Text('예문', style: V3Text.caption),
                     const SizedBox(height: 2),
-                    // 빈칸 예문과 답을 채운 예문의 줄 수가 달라도 아래 해설 자리가 움직이지 않게 3줄을 잡아 둔다.
+                    // 빈칸 예문과 답을 채운 예문의 줄 수가 달라도 아래 힌트 칸이 움직이지 않게 3줄을 잡아 둔다.
                     ConstrainedBox(
                       constraints: const BoxConstraints(minHeight: 16 * 1.4 * 3),
                       child: _ExampleText(card: card, filled: result != null),
                     ),
                   ],
-                  const SizedBox(height: 10),
-                  _ExplainSlot(card: card, open: hint || result != null, result: result != null),
+                  if (hint || (result != null && card.exampleKo != null)) ...[
+                    const SizedBox(height: 10),
+                    _ExplainSlot(card: card),
+                  ],
                 ],
               ),
             ),
@@ -469,48 +471,29 @@ class _ExampleText extends StatelessWidget {
   }
 }
 
-/// 예문 해설 자리 (Figma panel/예문 해설). 힌트 전에도 자리를 잡아 두어 열려도 아래가 밀리지 않는다.
+/// 힌트 칸 (Figma panel/예문 해설). 힌트를 눌렀을 때만 보인다 (사용자 결정, 12/08: 빈 자리 상자는 두지 않음).
+/// 답 자리는 카드 아래에 붙어 있어서, 이 칸이 나타나도 카드·답 자리 크기와 위치는 그대로다.
+/// 예문 해설(`example_ko`)이 있으면 해설, 없으면 첫 글자. 결과 때는 해설이 있을 때만 연다.
 class _ExplainSlot extends StatelessWidget {
-  const _ExplainSlot({required this.card, required this.open, required this.result});
+  const _ExplainSlot({required this.card});
 
   final ReviewCard card;
-  final bool open;
-  final bool result;
 
   @override
   Widget build(BuildContext context) {
     final ko = card.exampleKo;
-    final String label, text;
-    if (!open) {
-      label = ko != null ? '예문 해설' : '힌트';
-      text = ko != null ? '힌트를 누르면 예문 해설이 나와요' : '힌트를 누르면 첫 글자가 나와요';
-    } else if (ko != null) {
-      (label, text) = ('예문 해설', ko);
-    } else if (result) {
-      (label, text) = ('예문 해설', '이 예문은 아직 해설이 없어요');
-    } else {
-      // 예문 해설 데이터(example_ko)가 없는 단어: 첫 글자를 알려 준다.
-      (label, text) = ('힌트', '첫 글자: ${card.word.isEmpty ? '' : card.word[0]}');
-    }
-    final filled = open && (ko != null || !result);
+    final (label, text) = ko != null ? ('예문 해설', ko) : ('힌트', '첫 글자: ${card.word.isEmpty ? '' : card.word[0]}');
     return Container(
       key: const ValueKey('review-explain'),
       width: double.infinity,
-      constraints: const BoxConstraints(minHeight: 76),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      decoration: v3Box(
-        color: filled ? const Color(0xFFFFF3D5) : Colors.transparent,
-        radius: 14,
-        borderWidth: filled ? 2 : 1.5,
-        borderColor: filled ? V3Colors.cocoa : V3Colors.cocoaMuted.withValues(alpha: 0.45),
-        shadow: false,
-      ),
+      decoration: v3Box(color: const Color(0xFFFFF3D5), radius: 14, borderWidth: 2, shadow: false),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label, style: V3Text.caption.copyWith(fontSize: 12)),
           const SizedBox(height: 4),
-          Text(text, style: filled ? V3Text.body : V3Text.body.copyWith(color: V3Colors.cocoaMuted)),
+          Text(text, style: V3Text.body),
         ],
       ),
     );

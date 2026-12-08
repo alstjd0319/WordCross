@@ -296,7 +296,7 @@ void main() {
 
     testWidgets('힌트: 예문 해설이 없으면 첫 글자를 알려 주고, 힌트를 쓰고 맞혀도 알았음', (tester) async {
       await openReview(tester, [ww('LEASE')]);
-      expect(text(tester, 'review-explain').startsWith('힌트'), isTrue);
+      expect(find.byKey(const ValueKey('review-explain')), findsNothing); // 누르기 전엔 칸이 없다
       await tapKey(tester, 'review-hint');
       expect(find.text('첫 글자: L'), findsOneWidget);
       await typeWord(tester, 'LEASE');
