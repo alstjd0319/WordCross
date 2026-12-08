@@ -55,11 +55,20 @@ class LocalReminderScheduler implements ReminderScheduler {
   AndroidFlutterLocalNotificationsPlugin? get _android =>
       _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
 
+  IOSFlutterLocalNotificationsPlugin? get _ios =>
+      _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
+
   @override
   Future<bool> notificationsAllowed() async {
     try {
       await _init();
-      return await _android?.areNotificationsEnabled() ?? true;
+      final android = _android;
+      if (android != null) return await android.areNotificationsEnabled() ?? true;
+      // iOS: 아직 묻지 않았거나(notDetermined) 거절했으면 false. 12/08: 예전엔 iOS를 늘 허용으로 봐서
+      // 권한 창을 한 번도 띄우지 않았고, 그래서 예약한 알림이 하나도 뜨지 않았다.
+      final ios = _ios;
+      if (ios != null) return (await ios.checkPermissions())?.isEnabled ?? true;
+      return true;
     } catch (_) {
       return true;
     }
@@ -71,7 +80,7 @@ class LocalReminderScheduler implements ReminderScheduler {
       await _init();
       final android = _android;
       if (android != null) return await android.requestNotificationsPermission() ?? false;
-      final ios = _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
+      final ios = _ios;
       if (ios != null) return await ios.requestPermissions(alert: true, badge: false, sound: true) ?? false;
       return true;
     } catch (_) {
