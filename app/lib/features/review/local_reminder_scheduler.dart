@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -33,7 +34,8 @@ class LocalReminderScheduler implements ReminderScheduler {
         }
         await _plugin.initialize(
           settings: const InitializationSettings(
-            android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+            // 알림 작은 아이콘: 흰색 십자 실루엣 (색 있는 앱 아이콘은 상태 표시줄에서 회색 네모로 보인다)
+            android: AndroidInitializationSettings('@drawable/ic_stat_wordcross'),
             iOS: DarwinInitializationSettings(
               requestAlertPermission: false,
               requestBadgePermission: false,
@@ -92,6 +94,8 @@ class LocalReminderScheduler implements ReminderScheduler {
             'review_reminder',
             '복습 알림',
             channelDescription: '복습할 단어가 있으면 하루 한 번 정한 시간에 알려 줘요.',
+            icon: 'ic_stat_wordcross',
+            color: Color(0xFFF49D5E), // 알림 아이콘·앱 이름 강조색: v3 피치
           ),
           iOS: DarwinNotificationDetails(),
         ),
