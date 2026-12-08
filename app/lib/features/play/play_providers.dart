@@ -220,7 +220,7 @@ class PlayController extends Notifier<PlaySession> {
       attemptId: attempt.attemptId,
       live: attempt.live,
       notice: attempt.resumed
-          ? PlayNotice(board.doneWordCount == 0 ? '풀던 기록을 이어서 풀어요.' : '이어서 풀어요. 맞힌 단어 ${board.doneWordCount}개를 불러왔어요.')
+          ? PlayNotice(board.doneWordCount == 0 ? '이어서 풀어요' : '이어서 풀어요\n맞힌 단어 ${board.doneWordCount}개')
           : null,
     );
   }
@@ -306,15 +306,15 @@ class PlayController extends Notifier<PlaySession> {
 
   PlayNotice _checkNotice(CheckResult r, PlayState board, {required bool wasDone}) {
     if (r.correct) {
-      if (board.remainingWordCount == 0) return const PlayNotice('모든 단어를 맞혔어요! 제출해 주세요.', tone: NoticeTone.success);
+      if (board.remainingWordCount == 0) return const PlayNotice('다 맞혔어요!\n제출을 눌러 주세요', tone: NoticeTone.success);
       // 다른 기기에서 먼저 맞힌 단어 등 이번에 세지 않은 정답
-      if (!r.counted && !wasDone) return const PlayNotice('이미 풀었어요.', tone: NoticeTone.success);
-      return PlayNotice('정답이에요! +${r.score}점', tone: NoticeTone.success);
+      if (!r.counted && !wasDone) return const PlayNotice('이미 맞힌 단어예요', tone: NoticeTone.success);
+      return PlayNotice('정답! +${r.score}점', tone: NoticeTone.success);
     }
-    if (r.revealed) return const PlayNotice('정답을 공개한 단어예요.');
+    if (r.revealed) return const PlayNotice('정답을 공개한 단어예요');
     if (r.triesLeft <= 0) return PlayNotice(AttemptError.noTriesLeft.message, tone: NoticeTone.error);
-    if (!r.counted) return const PlayNotice('방금과 같은 답이에요. 횟수는 줄지 않았어요.', tone: NoticeTone.error);
-    return PlayNotice('아직 아니에요. 확인이 ${r.triesLeft}번 남았어요.', tone: NoticeTone.error);
+    if (!r.counted) return const PlayNotice('방금 낸 답이에요\n횟수는 그대로예요', tone: NoticeTone.error);
+    return PlayNotice('틀렸어요\n확인 ${r.triesLeft}번 남음', tone: NoticeTone.error);
   }
 
   /// 글자 힌트: 지금 고른 칸(노란 칸)의 글자를 채운다. 연결이 끊겨 다시 보낼 때는 같은 요청 번호를 쓴다.
@@ -343,7 +343,7 @@ class PlayController extends Notifier<PlaySession> {
         board: board,
         checking: false,
         live: () => h.live,
-        notice: () => PlayNotice('${h.index + 1}번째 글자는 ${h.letter}예요. 맞히면 −20점 (힌트 $left번 남음)'),
+        notice: () => PlayNotice('${h.index + 1}번째 글자는 ${h.letter}\n−20점 · 힌트 $left번 남음'),
       );
     } on AttemptFailure catch (e) {
       if (!ref.mounted || state.attemptId != attemptId) return;
@@ -371,7 +371,7 @@ class PlayController extends Notifier<PlaySession> {
         checking: false,
         // 정답 공개 응답은 철자만 받으므로 점수는 격자 상태로 계산한다 (공개한 단어는 0점이라 총점은 그대로).
         live: () => null,
-        notice: () => PlayNotice('정답은 ${word.toUpperCase()}예요. 이 단어는 0점이고 오답 노트에 들어가요.'),
+        notice: () => PlayNotice('정답은 ${word.toUpperCase()}\n0점 · 오답 노트에 추가'),
       );
     } on AttemptFailure catch (e) {
       if (!ref.mounted || state.attemptId != attemptId) return;

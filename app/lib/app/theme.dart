@@ -187,7 +187,8 @@ abstract final class AppTheme {
         fillColor: AppColors.surface,
         // 15px 글자(줄 높이 22) + 위아래 15 = 52 (fieldHeight)
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-        hintStyle: const TextStyle(fontFamily: V3Fonts.jua, fontFamilyFallback: V3Fonts.fallback, color: AppColors.textMuted),
+        // 예시 글자는 입력한 글자로 보이지 않게 연하게 (교수님 6주차 피드백)
+        hintStyle: TextStyle(fontFamily: V3Fonts.jua, fontFamilyFallback: V3Fonts.fallback, color: AppColors.textMuted.withValues(alpha: 0.5)),
         border: field(AppColors.outline),
         enabledBorder: field(AppColors.outline),
         focusedBorder: field(AppColors.primary, 2.5),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +10,7 @@ import '../../core/validators.dart';
 import '../../shared/widgets.dart';
 import 'auth_providers.dart';
 import 'auth_repository.dart';
+import 'last_email.dart';
 import 'wordcross_logo.dart';
 
 /// Figma 1-1 로그인.
@@ -26,6 +29,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    // 로그아웃 뒤에는 마지막으로 로그인한 이메일을 미리 채운다.
+    ref.read(lastEmailStoreProvider).read().then((email) {
+      if (mounted && email != null && _email.text.isEmpty) _email.text = email;
+    });
+  }
+
+  @override
   void dispose() {
     _email.dispose();
     _password.dispose();
@@ -38,7 +50,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _submitting = true);
     try {
-      await ref.read(authRepositoryProvider).signIn(email: _email.text, password: _password.text);
+      // 로그인하면 라우터가 이 화면을 바로 닫을 수 있어 저장소를 먼저 잡아 둔다.
+      final lastEmail = ref.read(lastEmailStoreProvider);
+      final email = _email.text;
+      await ref.read(authRepositoryProvider).signIn(email: email, password: _password.text);
+      unawaited(lastEmail.save(email)); // 기기 저장은 기다리지 않는다
       // 성공하면 라우터가 인증 상태 변화를 받아 홈으로 보낸다.
     } on AuthFailure catch (e) {
       if (mounted) setState(() => _error = e.message);

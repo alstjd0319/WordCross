@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/tab_entry.dart';
 import '../../app/theme.dart';
 import '../../shared/widgets.dart';
 import '../auth/auth_providers.dart';
 import '../auth/auth_repository.dart';
+import '../auth/last_email.dart';
 import '../auth/login_expired.dart';
 import '../play/attempt_repository.dart';
 import '../review/reminder_permission.dart';
@@ -27,6 +31,15 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
   bool _deleting = false;
   String? _error;
 
+  /// 다른 탭에 갔다가 마이페이지 탭을 다시 누르면 맨 위부터 보이게 한다(교수님 피드백).
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
   Future<void> _deleteAccount() async {
     if (_deleting) return;
     setState(() => _error = null);
@@ -43,7 +56,9 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _deleting = true);
     try {
+      final lastEmail = ref.read(lastEmailStoreProvider);
       await ref.read(authRepositoryProvider).deleteAccount();
+      unawaited(lastEmail.clear()); // 지운 계정의 이메일은 로그인 화면에 남기지 않는다 (기다리지 않음)
       // 세션이 지워지면 라우터가 로그인 화면으로 보낸다.
       messenger.showSnackBar(const SnackBar(content: Text('계정을 삭제했어요.')));
     } on AuthFailure catch (e) {
@@ -63,9 +78,13 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
     final text = Theme.of(context).textTheme;
     final user = ref.watch(currentUserProvider).value;
     final name = user?.displayName ?? user?.email ?? '';
+    ref.listen(tabEntriesProvider, (_, entry) {
+      if (entry.$1 == MainTab.myPage && _scroll.hasClients) _scroll.jumpTo(0);
+    });
     return Scaffold(
       body: SafeArea(
         child: ListView(
+          controller: _scroll,
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
           children: [
             Text('마이페이지', style: text.titleLarge),

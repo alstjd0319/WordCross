@@ -12,7 +12,7 @@ enum AttemptError {
   /// 없는 기록이거나, 제출했거나, 24시간이 지나 포기 처리된 기록.
   attemptEnded('이 풀이는 끝났어요.'),
   invalidGuess('단어의 칸을 모두 채워 주세요.'),
-  noTriesLeft('확인 5번을 다 썼어요. 정답 공개만 할 수 있어요.'),
+  noTriesLeft('확인을 5번 다 썼어요\n정답 공개만 할 수 있어요'),
   noHintsLeft('이 단어의 글자 힌트를 다 썼어요.'),
 
   /// 단어의 모든 칸이 이미 보임 (교차하는 단어로 채워졌거나 힌트로 받음).
@@ -26,7 +26,7 @@ enum AttemptError {
 
   /// 복습 카드의 단어가 오답 노트에서 빠졌거나 이미 숙달됨 (`not_in_wrong_notes`, `already_mastered`). 그 카드는 넘긴다.
   cardGone('오답 노트에서 빠졌거나 이미 숙달한 단어예요.'),
-  unknown('요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.');
+  unknown('처리하지 못했어요\n잠시 후 다시 해 주세요');
 
   const AttemptError(this.message);
 

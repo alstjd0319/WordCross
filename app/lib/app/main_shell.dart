@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/review/review_reminder.dart';
 import 'router.dart';
+import 'tab_entry.dart';
 import 'theme.dart';
 
 /// 하단 메뉴(홈 · 퍼즐 · 오답 노트 · 마이페이지)가 있는 화면 틀.
@@ -57,7 +58,10 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
       bottomNavigationBar: MainNavBar(
         selectedIndex: shell.currentIndex,
         // 지금 탭을 다시 누르면 그 탭의 첫 화면으로 돌아간다.
-        onSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+        onSelected: (i) {
+          shell.goBranch(i, initialLocation: i == shell.currentIndex);
+          ref.read(tabEntriesProvider.notifier).entered(i);
+        },
       ),
     );
   }
