@@ -89,7 +89,7 @@ void main() {
     expect(find.byKey(ElapsedClock.valueKey), findsNothing);
     ProviderScope.containerOf(tester.element(find.byType(MaterialApp))).read(routerProvider).go(Routes.playPath('beg-001'));
     await tester.pumpAndSettle();
-    expect(find.text('풀던 기록을 이어서 풀어요.'), findsOneWidget);
+    expect(find.text('이어서 풀어요'), findsOneWidget);
     expect(clockText(tester), matches(RegExp(r'^0:0[0-9]$')));
   });
 

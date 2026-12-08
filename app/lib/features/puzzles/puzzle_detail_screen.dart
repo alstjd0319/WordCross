@@ -80,8 +80,10 @@ class _Detail extends StatelessWidget {
               Stack(
                 clipBehavior: Clip.none,
                 children: [
+                  // 고양이가 카드 윗선 위에 올라탄 모양: 그림(34)의 발끝이 선에 2px 걸치게 카드를 내린다.
+                  // loaf 그림은 아래 5%가 투명해서 34 × 0.95 − 2 ≈ 30 (교수님 6주차 피드백).
                   Padding(
-                    padding: const EdgeInsets.only(top: 18),
+                    padding: const EdgeInsets.only(top: 30),
                     child: V3Card(
                       padding: const EdgeInsets.all(18),
                       child: Center(

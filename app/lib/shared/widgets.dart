@@ -112,7 +112,7 @@ class CatImage extends StatelessWidget {
 }
 
 /// Figma의 TextField 컴포넌트: 위에 라벨, 아래에 입력 상자.
-class LabeledField extends StatelessWidget {
+class LabeledField extends StatefulWidget {
   const LabeledField({
     super.key,
     required this.label,
@@ -141,11 +141,19 @@ class LabeledField extends StatelessWidget {
   final ValueChanged<String>? onSubmitted;
 
   @override
+  State<LabeledField> createState() => _LabeledFieldState();
+}
+
+class _LabeledFieldState extends State<LabeledField> {
+  /// 비밀번호 칸은 눈 버튼으로 보이기·숨기기를 바꾼다 (교수님 6주차 피드백).
+  late bool _hidden = widget.obscure;
+
+  @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: Theme.of(context).textTheme.labelLarge),
+        Text(widget.label, style: Theme.of(context).textTheme.labelLarge),
         const SizedBox(height: 6),
         // 입력칸 아래 안내·오류 문구까지 그림자가 번지지 않게, 입력 상자 크기의 그림자를 뒤에 따로 깐다.
         Stack(
@@ -158,20 +166,28 @@ class LabeledField extends StatelessWidget {
               child: HandDrawnShadow(radius: AppTheme.fieldRadius, child: SizedBox.expand()),
             ),
             TextFormField(
-              controller: controller,
-              validator: validator,
-              obscureText: obscure,
-              keyboardType: keyboardType,
-              textInputAction: textInputAction,
-              autofillHints: autofillHints,
+              controller: widget.controller,
+              validator: widget.validator,
+              obscureText: _hidden,
+              keyboardType: widget.keyboardType,
+              textInputAction: widget.textInputAction,
+              autofillHints: widget.autofillHints,
               autocorrect: false,
-              enableSuggestions: !obscure,
-              onFieldSubmitted: onSubmitted,
+              enableSuggestions: !widget.obscure,
+              onFieldSubmitted: widget.onSubmitted,
               style: Theme.of(context).textTheme.bodyLarge,
               decoration: InputDecoration(
-                hintText: hint,
-                helperText: helper,
+                hintText: widget.hint,
+                helperText: widget.helper,
                 helperStyle: Theme.of(context).textTheme.bodySmall!.copyWith(color: context.wcColors.textMuted),
+                suffixIcon: widget.obscure
+                    ? IconButton(
+                        key: const ValueKey('password-eye'),
+                        tooltip: _hidden ? '비밀번호 보기' : '비밀번호 숨기기',
+                        icon: Icon(_hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined, color: V3Colors.cocoaMuted),
+                        onPressed: () => setState(() => _hidden = !_hidden),
+                      )
+                    : null,
               ),
             ),
           ],

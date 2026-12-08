@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +10,7 @@ import '../../core/validators.dart';
 import '../../shared/widgets.dart';
 import 'auth_providers.dart';
 import 'auth_repository.dart';
+import 'last_email.dart';
 
 /// Figma 1-2 회원가입.
 class SignUpScreen extends ConsumerStatefulWidget {
@@ -41,7 +44,11 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _submitting = true);
     try {
-      final result = await ref.read(authRepositoryProvider).signUp(email: _email.text, password: _password.text, nickname: _nickname.text);
+      final lastEmail = ref.read(lastEmailStoreProvider);
+      final email = _email.text;
+      final result = await ref.read(authRepositoryProvider).signUp(email: email, password: _password.text, nickname: _nickname.text);
+      // 가입한 이메일을 다음 로그인 화면에 미리 채운다.
+      unawaited(lastEmail.save(email));
       if (!mounted) return;
       if (result == SignUpResult.needsEmailConfirmation) {
         ScaffoldMessenger.of(context).showSnackBar(

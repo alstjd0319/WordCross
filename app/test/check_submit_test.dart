@@ -196,7 +196,7 @@ void main() {
     await type(tester, 'H');
     expect(find.text('0 / 24 단어'), findsOneWidget); // 채우기만 해서는 올라가지 않는다
     await tapCheck(tester);
-    expect(notice(tester), '정답이에요! +100점');
+    expect(notice(tester), '정답! +100점');
     expect(find.text('1 / 24 단어'), findsOneWidget);
     expect(cellColor(tester, 0, 1), V3Colors.mint);
     // 맞히면 힌트 말풍선이 닫힌다. 그 단어 칸을 다시 누르면 점수와 함께 뜬다.
@@ -217,21 +217,21 @@ void main() {
     final repo = await openPlay(tester);
     await type(tester, 'AAAAAA');
     await tapCheck(tester);
-    expect(notice(tester), '아직 아니에요. 확인이 4번 남았어요.');
+    expect(notice(tester), '틀렸어요\n확인 4번 남음');
     expect(find.text('6글자 · 한국어 뜻 · 확인 4번 남음'), findsOneWidget);
     expect(cellColor(tester, 0, 1), V3Colors.apricot);
 
     await tapCheck(tester);
-    expect(notice(tester), '방금과 같은 답이에요. 횟수는 줄지 않았어요.');
+    expect(notice(tester), '방금 낸 답이에요\n횟수는 그대로예요');
 
     for (final (i, ch) in ['C', 'D', 'E', 'F'].indexed) {
       await clearWord(tester, 1);
       await type(tester, ch);
       expect(notice(tester), isNull); // 다시 입력하면 안내가 사라진다
       await tapCheck(tester);
-      if (i < 3) expect(notice(tester), '아직 아니에요. 확인이 ${3 - i}번 남았어요.');
+      if (i < 3) expect(notice(tester), '틀렸어요\n확인 ${3 - i}번 남음');
     }
-    expect(notice(tester), '확인 5번을 다 썼어요. 정답 공개만 할 수 있어요.');
+    expect(notice(tester), '확인을 5번 다 썼어요\n정답 공개만 할 수 있어요');
     expect(find.text('6글자 · 한국어 뜻 · 확인 0번 남음'), findsOneWidget);
 
     final sent = repo.requestIds.length;
@@ -255,7 +255,7 @@ void main() {
     expect(cellText(0, 0, 'B'), findsOneWidget);
     expect(cellText(6, 0, 'E'), findsOneWidget);
     await tapCheck(tester);
-    expect(notice(tester), '정답이에요! +100점');
+    expect(notice(tester), '정답! +100점');
   });
 
   testWidgets('연결이 끊기면 글자를 두고 다시 시도하며, 같은 요청 번호로 보내 횟수를 한 번만 센다', (tester) async {
@@ -272,7 +272,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.requestIds, hasLength(2));
     expect(repo.requestIds.toSet(), hasLength(1));
-    expect(notice(tester), '아직 아니에요. 확인이 4번 남았어요.');
+    expect(notice(tester), '틀렸어요\n확인 4번 남음');
   });
 
   testWidgets('연결 실패 뒤 답을 고쳐 확인하면 새 요청 번호를 쓴다', (tester) async {
@@ -283,7 +283,7 @@ void main() {
     await clearWord(tester, 6);
     await type(tester, 'BRANCH');
     await tapCheck(tester);
-    expect(notice(tester), '정답이에요! +100점');
+    expect(notice(tester), '정답! +100점');
     expect(repo.requestIds.toSet(), hasLength(2));
   });
 
@@ -292,7 +292,7 @@ void main() {
     await type(tester, 'BRANCH');
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
-    expect(notice(tester), '정답이에요! +100점');
+    expect(notice(tester), '정답! +100점');
   });
 
   testWidgets('남은 단어가 있으면 제출 확인 창을 거치고, 계속 풀기를 누르면 이어진다', (tester) async {
@@ -328,11 +328,11 @@ void main() {
       if (id != 1) await attempts.inner.check(attemptId: start.attemptId, clueId: id, guess: word, requestId: 'p$id');
     }
     await openPlay(tester, attempts: attempts);
-    expect(notice(tester), '이어서 풀어요. 맞힌 단어 23개를 불러왔어요.');
+    expect(notice(tester), '이어서 풀어요\n맞힌 단어 23개');
     // 교차하는 B·A·C가 채워져 있어 나머지만 쳐도 된다.
     await type(tester, 'BRANCH');
     await tapCheck(tester);
-    expect(notice(tester), '모든 단어를 맞혔어요! 제출해 주세요.');
+    expect(notice(tester), '다 맞혔어요!\n제출을 눌러 주세요');
     await tapSubmit(tester);
     expect(find.text('퍼즐 완료!'), findsOneWidget);
     expect(scoreText(tester), '2,400');
@@ -353,7 +353,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox());
     await openPlay(tester, attempts: repo);
-    expect(notice(tester), '이어서 풀어요. 맞힌 단어 1개를 불러왔어요.');
+    expect(notice(tester), '이어서 풀어요\n맞힌 단어 1개');
     expect(cellText(0, 5, 'H'), findsOneWidget);
     expect(find.text('1 / 24 단어'), findsOneWidget);
     await tester.tap(cell(0, 7));
@@ -366,7 +366,7 @@ void main() {
     await repo.inner.check(attemptId: 1, clueId: 1, guess: 'BRANCH', requestId: 'other-device');
     await type(tester, 'AAAAAA');
     await tapCheck(tester);
-    expect(notice(tester), '이미 풀었어요.');
+    expect(notice(tester), '이미 맞힌 단어예요');
     expect(cellText(0, 0, 'B'), findsOneWidget);
   });
 
@@ -382,7 +382,7 @@ void main() {
     expect(cellText(0, 0, 'B'), findsNothing);
     await type(tester, 'BRANCH');
     await tapCheck(tester);
-    expect(notice(tester), '정답이에요! +100점');
+    expect(notice(tester), '정답! +100점');
   });
 
   testWidgets('제출 중 연결이 끊기면 다시 시도할 수 있다', (tester) async {

@@ -143,7 +143,7 @@ void main() {
       await tapHint(tester);
       expect(cellText(0, 0, 'B'), findsOneWidget);
       expect(cellColor(tester, 0, 1), isNot(V3Colors.lavender));
-      expect(notice(tester), '1번째 글자는 B예요. 맞히면 −20점 (힌트 1번 남음)');
+      expect(notice(tester), '1번째 글자는 B\n−20점 · 힌트 1번 남음');
       expect(hintBadge(tester), '1');
 
       await tapHint(tester);
@@ -164,7 +164,7 @@ void main() {
       expect(attempts.hintIndexes, [3]);
       expect(cellText(0, 3, 'N'), findsOneWidget);
       expect(cellText(0, 0, 'B'), findsNothing);
-      expect(notice(tester), '4번째 글자는 N예요. 맞히면 −20점 (힌트 1번 남음)');
+      expect(notice(tester), '4번째 글자는 N\n−20점 · 힌트 1번 남음');
       // 노란 칸이 (0,4)로 넘어가 이어서 칠 수 있다.
       expect(cellColor(tester, 0, 4), V3Colors.butter);
       expect(cellColor(tester, 0, 3), V3Colors.lavender);
@@ -191,7 +191,7 @@ void main() {
       await type(tester, 'RANCH');
       expect(cellText(0, 0, 'B'), findsOneWidget);
       await tapCheck(tester);
-      expect(notice(tester), '정답이에요! +80점');
+      expect(notice(tester), '정답! +80점');
     });
 
     testWidgets('확인 5번을 다 쓴 단어는 글자 힌트 숫자도 0이다', (tester) async {
@@ -202,7 +202,7 @@ void main() {
         await type(tester, guess);
         await tapCheck(tester);
       }
-      expect(notice(tester), '확인 5번을 다 썼어요. 정답 공개만 할 수 있어요.');
+      expect(notice(tester), '확인을 5번 다 썼어요\n정답 공개만 할 수 있어요');
       expect(hintBadge(tester), '0');
       final button = tester.widget<InkWell>(find.descendant(of: find.byKey(const ValueKey('play-hint')), matching: find.byType(InkWell)));
       expect(button.onTap, isNull);
@@ -223,7 +223,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(cellText(0, 5, 'H'), findsOneWidget);
       expect(cellColor(tester, 0, 3), V3Colors.mint);
-      expect(notice(tester), '정답은 BRANCH예요. 이 단어는 0점이고 오답 노트에 들어가요.');
+      expect(notice(tester), '정답은 BRANCH\n0점 · 오답 노트에 추가');
       expect(find.text('1 / 24 단어'), findsOneWidget);
       expect(hintBadge(tester), '0'); // 공개한 단어에는 쓸 수 있는 힌트가 없다
     });

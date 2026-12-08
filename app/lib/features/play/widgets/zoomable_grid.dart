@@ -311,7 +311,7 @@ class ZoomableGridState extends State<ZoomableGrid> with TickerProviderStateMixi
               Expanded(
                 child: _Caption(
                   notice: widget.notice,
-                  usage: isZoomed ? '끌어서 이동\n다른 단어를 고르면 그 단어로' : '두 손가락으로 확대\n한 번 더 누르면 방향 전환',
+                  usage: isZoomed ? '끌어서 이동\n단어를 누르면 그 단어로' : '두 손가락으로 확대\n한 번 더 누르면 방향 전환',
                 ),
               ),
               if (widget.notice?.canRetry ?? false)
@@ -432,7 +432,7 @@ class _Caption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final n = notice;
-    if (n == null) return _fit(Text(usage, style: V3Text.caption, textAlign: TextAlign.center));
+    if (n == null) return _fit(Text(usage, style: V3Text.caption, textAlign: TextAlign.center, maxLines: 2));
     final color = switch (n.tone) {
       NoticeTone.info => V3Colors.cocoa,
       NoticeTone.success => AppColors.success,
@@ -446,6 +446,8 @@ class _Caption extends StatelessWidget {
           key: const ValueKey('play-notice'),
           style: V3Text.caption.copyWith(color: color, fontSize: 14, fontWeight: FontWeight.w600),
           textAlign: TextAlign.center,
+          // 안내는 두 줄까지 (교수님 6주차 피드백: 짧고 간결하게)
+          maxLines: 2,
         ),
       ),
     );
