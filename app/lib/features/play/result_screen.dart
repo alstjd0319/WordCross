@@ -5,10 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../shared/widgets.dart';
+import '../home/home_summary.dart' show levelOfPuzzleId;
 import '../review/reminder_permission.dart';
 import 'attempt.dart';
 import 'play_providers.dart';
 import 'puzzle.dart';
+import 'puzzle_repository.dart';
 
 /// 결과 화면에 넘기는 값. 제출 직후 풀이 화면이 만든다.
 class ResultArgs {
@@ -22,6 +24,41 @@ class ResultArgs {
 
   /// 방금 제출하고 온 결과인지 (홈 최근 기록에서 다시 보면 false). 이때만 복습 알림 권한을 안내한다.
   final bool justSubmitted;
+}
+
+/// 결과 값을 넘겨받지 못했을 때(주소만 있을 때) 풀이 번호로 결과를 찾아 [ResultScreen]을 보인다.
+/// 이번 실행에서 제출한 결과면 바로, 아니면 서버에서 다시 받는다 (끝낸 기록은 같은 결과).
+class ResultLoader extends ConsumerWidget {
+  const ResultLoader({super.key, required this.puzzleId, required this.attemptId, this.justSubmitted = false});
+
+  final String puzzleId;
+  final int attemptId;
+  final bool justSubmitted;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ResultScreen screen(AttemptResult r) => ResultScreen(
+          args: ResultArgs(puzzleId: puzzleId, level: levelOfPuzzleId(puzzleId), result: r, justSubmitted: justSubmitted),
+        );
+    final cached = ref.watch(resultCacheProvider)[attemptId];
+    if (cached != null) return screen(cached);
+    return switch (ref.watch(pastResultProvider(attemptId))) {
+      AsyncData(:final value) => screen(value),
+      AsyncError(:final error) => Scaffold(
+          backgroundColor: V3Colors.cream,
+          body: SafeArea(
+            child: LoadErrorView(
+              message: error is PuzzleFailure ? error.message : '결과를 불러오지 못했어요.',
+              onRetry: () => ref.invalidate(pastResultProvider(attemptId)),
+            ),
+          ),
+        ),
+      _ => const Scaffold(
+          backgroundColor: V3Colors.cream,
+          body: Center(child: CircularProgressIndicator(color: V3Colors.peach)),
+        ),
+    };
+  }
 }
 
 /// Figma v3 3-2 결과. 하단 메뉴 없이 root navigator에 올린다.

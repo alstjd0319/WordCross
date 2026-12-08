@@ -38,7 +38,12 @@ abstract final class Routes {
 
   /// 결과. 제출 직후 [ResultArgs]를 extra로 넘긴다. 하단 메뉴 없음.
   static const result = '/result/:puzzleId';
-  static String resultPath(String puzzleId) => '/result/${Uri.encodeComponent(puzzleId)}';
+  /// 결과 화면 주소. [attemptId]를 주소에 넣어 두면, 화면에 넘긴 결과 값(extra)이 사라져도(12/08 오류)
+  /// 그 풀이의 결과를 다시 받아 보여 준다. [submitted]는 방금 제출하고 왔는지.
+  static String resultPath(String puzzleId, {int? attemptId, bool submitted = false}) {
+    final query = [if (attemptId != null) 'attempt=$attemptId', if (submitted) 'new=1'].join('&');
+    return '/result/${Uri.encodeComponent(puzzleId)}${query.isEmpty ? '' : '?$query'}';
+  }
 
   /// 복습 카드 (5주차). 하단 메뉴를 숨기려고 root navigator에 올린다.
   static const review = '/review';
@@ -61,6 +66,8 @@ class _AuthRefresh extends ChangeNotifier {
     super.dispose();
   }
 }
+
+int? _attemptIdOf(GoRouterState state) => int.tryParse(state.uri.queryParameters['attempt'] ?? '');
 
 final routerProvider = Provider<GoRouter>((ref) {
   final auth = ref.watch(authRepositoryProvider);
@@ -96,9 +103,19 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.result,
         parentNavigatorKey: rootKey,
-        // 결과 값은 제출할 때만 있다. 주소로만 들어오면(앱 재시작 등) 퍼즐 목록으로 보낸다.
-        redirect: (context, state) => state.extra is ResultArgs ? null : Routes.puzzles,
-        builder: (context, state) => ResultScreen(args: state.extra! as ResultArgs),
+        // 결과 값(extra)이 있으면 그대로 보인다. go_router 가 주소를 다시 읽으며 extra 를 잃을 수 있어서(12/08:
+        // 제출 직후 결과 화면이 퍼즐 목록으로 바뀌던 오류) 주소의 풀이 번호로 결과를 다시 찾는다.
+        // 둘 다 없으면(주소만 아는 경우) 퍼즐 목록으로 보낸다.
+        redirect: (context, state) => state.extra is ResultArgs || _attemptIdOf(state) != null ? null : Routes.puzzles,
+        builder: (context, state) {
+          final extra = state.extra;
+          if (extra is ResultArgs) return ResultScreen(args: extra);
+          return ResultLoader(
+            puzzleId: state.pathParameters['puzzleId']!,
+            attemptId: _attemptIdOf(state)!,
+            justSubmitted: state.uri.queryParameters['new'] == '1',
+          );
+        },
       ),
       GoRoute(path: Routes.review, parentNavigatorKey: rootKey, builder: (context, state) => const ReviewScreen()),
       StatefulShellRoute.indexedStack(

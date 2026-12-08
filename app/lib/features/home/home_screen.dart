@@ -128,7 +128,7 @@ Future<void> _openResult(BuildContext context, WidgetRef ref, RecentRecord r) as
   try {
     final result = await ref.read(attemptRepositoryProvider).finish(r.attemptId);
     if (!context.mounted) return;
-    context.push(Routes.resultPath(r.puzzleId), extra: ResultArgs(puzzleId: r.puzzleId, level: r.level, result: result));
+    context.push(Routes.resultPath(r.puzzleId, attemptId: r.attemptId), extra: ResultArgs(puzzleId: r.puzzleId, level: r.level, result: result));
   } on PuzzleFailure catch (e) {
     if (!context.mounted) return;
     if (e.loginExpired) return expireLogin(context, ref);

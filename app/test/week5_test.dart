@@ -52,6 +52,25 @@ class RecordingScheduler implements ReminderScheduler {
   }
 }
 
+/// 홈 응답에 서버 시각(server_now)을 담아 주는 저장소 (실제 서버 #34 와 같게).
+class ServerNowAttempts extends FakeAttemptRepository {
+  ServerNowAttempts(super.puzzles);
+
+  @override
+  Future<TodayPuzzle> todayPuzzle() async {
+    await Future<void>.delayed(const Duration(milliseconds: 150)); // 실제 서버처럼 응답이 조금 늦게 온다
+    final t = await super.todayPuzzle();
+    return TodayPuzzle(puzzleId: t.puzzleId, progress: t.progress, serverNow: DateTime.now());
+  }
+
+  @override
+  Future<MyRecords> myRecords() async {
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    final r = await super.myRecords();
+    return MyRecords(streakDays: r.streakDays, recent: r.recent, serverNow: DateTime.now());
+  }
+}
+
 void main() {
   group('응답 읽기', () {
     test('get_review_cards · review_word · get_my_stats · profiles', () {
@@ -335,6 +354,29 @@ void main() {
       expect(find.byKey(const ValueKey('credits')), findsOneWidget);
       expect(find.textContaining('Tatoeba'), findsOneWidget);
     });
+  });
+
+  testWidgets('홈 → 퍼즐 → 상세 → 시작해서 제출해도 결과 화면이 그대로 남는다 (알림 막힘, 홈 응답에 서버 시각)', (tester) async {
+    final scheduler = RecordingScheduler()..allowed = false;
+    // 실제 서버처럼 홈 응답에 서버 시각을 담는다 (#34). 제출하면 홈 값을 다시 받으며 서버 시계가 바뀐다.
+    final puzzles = FakePuzzleRepository();
+    // 실제 앱처럼 홈 → 퍼즐 탭 → 상세 → 시작하기로 들어간다 (하단 메뉴 화면이 알림 설정을 먼저 읽어 둔 상태)
+    await openHome(tester, reminders: scheduler, puzzles: puzzles, attempts: ServerNowAttempts(puzzles));
+    await tester.tap(find.text('퍼즐').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('초급 #001'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('시작하기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('play-submit')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '제출'));
+    await tester.pumpAndSettle();
+    expect(find.text('퍼즐 완료!'), findsOneWidget);
+    expect(find.text('복습 알림을 받을까요?'), findsOneWidget);
+    await tester.tap(find.text('나중에'));
+    await tester.pumpAndSettle();
+    expect(find.text('퍼즐 완료!'), findsOneWidget); // 안내 창을 닫아도 결과 화면은 그대로
   });
 
   group('제출 뒤 알림 권한 안내', () {
