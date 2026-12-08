@@ -96,6 +96,8 @@ class LocalReminderScheduler implements ReminderScheduler {
           iOS: DarwinNotificationDetails(),
         ),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        // 첫 알림 뒤로 매일 같은 시각에 되풀이 (앱을 열지 않아도 다음 날 다시 부른다)
+        matchDateTimeComponents: DateTimeComponents.time,
         title: title,
         body: body,
       );
