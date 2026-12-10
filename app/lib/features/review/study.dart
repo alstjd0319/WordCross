@@ -18,6 +18,8 @@ class ReviewCard {
     this.meaningKo,
     this.definitionEn,
     this.exampleBlank,
+    this.example,
+    this.exampleKo,
     this.box = 1,
     this.wrongCount = 1,
   });
@@ -28,6 +30,8 @@ class ReviewCard {
         meaningKo: _text(j['meaning_ko']),
         definitionEn: _text(j['definition_en']),
         exampleBlank: _text(j['example_blank']),
+        example: _text(j['example']),
+        exampleKo: _text(j['example_ko']),
         box: _int(j['box'], 1),
         wrongCount: _int(j['wrong_count'], 1),
       );
@@ -39,6 +43,12 @@ class ReviewCard {
 
   /// 정답 자리를 빈칸으로 바꾼 예문.
   final String? exampleBlank;
+
+  /// 정답이 들어 있는 원래 예문. 답을 확인한 뒤 빈칸 대신 보여 준다.
+  final String? example;
+
+  /// 예문 해설 (한국어 번역). 아직 서버 데이터에 없어서 대개 null 이다 (오면 힌트로 보여 준다).
+  final String? exampleKo;
 
   /// Leitner 상자: 1(알면 3일 뒤), 2(알면 숙달).
   final int box;
