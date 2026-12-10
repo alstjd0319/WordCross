@@ -110,6 +110,9 @@ class _ReviewSessionState extends ConsumerState<_ReviewSession> with SingleTicke
   List<String?> _emptyLetters() => List.filled(_card.word.length, null);
   bool get _full => !_letters.contains(null);
 
+  /// 확인할 수 있음: 칸이 다 찼고, 방금 틀린 답과 같지 않다 (같은 답으로 두 번째 기회를 날리지 않게).
+  bool get _canCheck => _full && (_tries.isEmpty || _letters.join() != _tries.last);
+
   /// 확인한 답 (틀린 것만 남는다: 맞히면 바로 결과로 간다).
   final List<String> _tries = [];
   bool _hint = false;
@@ -184,7 +187,7 @@ class _ReviewSessionState extends ConsumerState<_ReviewSession> with SingleTicke
   }
 
   void _check() {
-    if (_result != null || !_full) return;
+    if (_result != null || !_canCheck) return;
     final answer = _letters.join();
     setState(() {
       if (answer == _card.word) {
@@ -362,7 +365,7 @@ class _ReviewSessionState extends ConsumerState<_ReviewSession> with SingleTicke
                           key: const ValueKey('review-check'),
                           label: '확인',
                           color: V3Colors.peach,
-                          onTap: _full ? _check : null,
+                          onTap: _canCheck ? _check : null,
                         ),
                       ),
                     ],

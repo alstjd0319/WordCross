@@ -290,6 +290,16 @@ void main() {
           .style!
           .color!;
       expect([for (var i = 0; i < 5; i++) letterColor(i) == PuzzleGrid.errorRed], [false, false, false, true, false]);
+      // 같은 답 그대로는 확인할 수 없다 (버튼·Enter 둘 다): 두 번째 기회가 그대로 남는다
+      await tapKey(tester, 'review-check');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(text(tester, 'review-answer-sub'), startsWith('기회 1번 남음'));
+      // 한 글자를 바꿨다가 되돌려도 같은 답이면 여전히 안 된다
+      await tester.tap(find.byKey(LetterKeyboard.backspaceKey));
+      await typeWord(tester, 'E');
+      await tapKey(tester, 'review-check');
+      expect(text(tester, 'review-answer-sub'), startsWith('기회 1번 남음'));
       await tester.tap(find.byKey(LetterKeyboard.backspaceKey));
       await tester.tap(find.byKey(LetterKeyboard.backspaceKey));
       await typeWord(tester, 'SH');
