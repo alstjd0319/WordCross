@@ -47,7 +47,7 @@ class ReviewCard {
   /// 정답이 들어 있는 원래 예문. 답을 확인한 뒤 빈칸 대신 보여 준다.
   final String? example;
 
-  /// 예문 해설 (한국어 번역). 아직 서버 데이터에 없어서 대개 null 이다 (오면 힌트로 보여 준다).
+  /// 예문 해석 (한국어 번역, `example_ko`). 없는 단어는 null 이고, 힌트로 첫 글자를 보여 준다.
   final String? exampleKo;
 
   /// Leitner 상자: 1(알면 3일 뒤), 2(알면 숙달).

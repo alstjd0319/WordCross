@@ -24,7 +24,7 @@ import 'study_providers.dart';
 ///
 /// 카드: 상자, 한국어 뜻(없으면 영어 정의), 빈칸 예문. 아래 키보드로 단어를 입력해 확인한다.
 /// - 맞히면 알았음, 두 번 틀리거나 "모르겠어요"를 누르면 몰랐음. 힌트를 쓰고 맞혀도 알았음 (12/08 결정).
-/// - 힌트는 누를 때만 칸이 열려 예문 해설(`example_ko`)을 보여 준다. 해설이 없는 단어는 첫 글자를 알려 준다.
+/// - 힌트는 누를 때만 칸이 열려 예문 해석(`example_ko`)을 보여 준다. 해석이 없는 단어는 첫 글자를 알려 준다.
 /// - "다음 카드"를 누를 때 서버(`review_word`)가 Leitner 상자를 옮긴다 (기획서 4장):
 ///   1번 상자 알았음 → 2번 상자, 3일 뒤 / 2번 상자 알았음 → 숙달 / 몰랐음 → 1번 상자, 내일.
 ///
@@ -430,7 +430,7 @@ class _CardView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 뜻·예문·해설: 길면 이 안에서만 밀어 읽는다 (카드는 커지지 않는다).
+          // 뜻·예문·해석: 길면 이 안에서만 밀어 읽는다 (카드는 커지지 않는다).
           Expanded(
             child: SingleChildScrollView(
               child: Column(
@@ -517,7 +517,7 @@ class _ExampleText extends StatelessWidget {
 
 /// 힌트 칸 (Figma panel/예문 해설). 힌트를 눌렀을 때만 보인다 (사용자 결정, 12/08: 빈 자리 상자는 두지 않음).
 /// 답 자리는 카드 아래에 붙어 있어서, 이 칸이 나타나도 카드·답 자리 크기와 위치는 그대로다.
-/// 예문 해설(`example_ko`)이 있으면 해설, 없으면 첫 글자. 결과 때는 해설이 있을 때만 연다.
+/// 예문 해석(`example_ko`)이 있으면 해석, 없으면 첫 글자. 결과 때는 해석이 있을 때만 연다.
 class _ExplainSlot extends StatelessWidget {
   const _ExplainSlot({required this.card});
 
@@ -526,7 +526,7 @@ class _ExplainSlot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ko = card.exampleKo;
-    final (label, text) = ko != null ? ('예문 해설', ko) : ('힌트', '첫 글자: ${card.word.isEmpty ? '' : card.word[0]}');
+    final (label, text) = ko != null ? ('예문 해석', ko) : ('힌트', '첫 글자: ${card.word.isEmpty ? '' : card.word[0]}');
     return Container(
       key: const ValueKey('review-explain'),
       width: double.infinity,

@@ -351,7 +351,7 @@ void main() {
       expect(error, findsNothing); // 테두리는 사라지고 빨간 글자만 남는다
     });
 
-    testWidgets('힌트: 예문 해설이 없으면 첫 글자를 알려 주고, 힌트를 쓰고 맞혀도 알았음', (tester) async {
+    testWidgets('힌트: 예문 해석이 없으면 첫 글자를 알려 주고, 힌트를 쓰고 맞혀도 알았음', (tester) async {
       await openReview(tester, [ww('LEASE')]);
       expect(find.byKey(const ValueKey('review-explain')), findsNothing); // 누르기 전엔 칸이 없다
       await tapKey(tester, 'review-hint');
