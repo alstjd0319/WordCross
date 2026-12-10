@@ -10,6 +10,7 @@ insert into public.words (word, type, level, meaning_ko, definition_en, example,
   ('BUDGET', 'learn', 'beginner', '예산', 'a plan for spending money', 'We are over budget.', 'We are over _____.', 'TSL'),
   ('CLIENT', 'learn', 'beginner', '고객', null, null, null, 'TSL'),
   ('DEPOSIT', 'learn', 'beginner', '보증금', null, null, null, 'TSL');
+update public.words set example_ko = '예산을 넘었어요.' where word = 'BUDGET';
 insert into public.puzzles (id, level, rows, cols, template, word_count, published) values
   ('w5-001', 'beginner', 9, 9, 'uk-9-01', 2, true);
 insert into public.puzzle_words (puzzle_id, no, dir, row, col, length, word_id)
@@ -69,6 +70,7 @@ select public.t_ok((:'c'::jsonb ->> 'due_count')::int = 1
                    and :'c'::jsonb -> 'cards' -> 0 ->> 'word' = 'BUDGET'
                    and :'c'::jsonb -> 'cards' -> 0 ->> 'meaning_ko' = '예산'
                    and :'c'::jsonb -> 'cards' -> 0 ->> 'example_blank' = 'We are over _____.'
+                   and :'c'::jsonb -> 'cards' -> 0 ->> 'example_ko' = '예산을 넘었어요.'
                    and (:'c'::jsonb -> 'cards' -> 0 ->> 'box')::int = 1,
                    '복습 카드: 날짜가 된 BUDGET, 뜻·빈칸 예문 포함');
 

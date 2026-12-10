@@ -164,7 +164,7 @@ supabase db push              # migrations/ 를 실제 프로젝트에 반영
 
 ```json
 [{"word_id": 812, "word": "BAGGAGE", "level": "beginner", "pos": "noun", "meaning_ko": "수하물",
-  "definition_en": "...", "example": "...", "example_blank": "...",
+  "definition_en": "...", "example": "...", "example_blank": "...", "example_ko": "...",
   "wrong_count": 2, "box": 1, "mastered": false, "next_review_at": "2026-12-01T07:12:03Z",
   "due": false, "last_wrong_at": "2026-11-30T07:12:03Z"}]
 ```
@@ -207,9 +207,11 @@ supabase db push              # migrations/ 를 실제 프로젝트에 반영
  "cards": [{"word_id": 31, "word": "BUDGET", "level": "beginner", "pos": "n",
             "meaning_ko": "예산", "definition_en": "a plan for spending money",
             "example": "We are over budget.", "example_blank": "We are over _____.",
+            "example_ko": "예산을 넘었어요.",
             "box": 1, "wrong_count": 2, "next_review_at": "..."}]}
 ```
 
+- `example_ko`: 예문의 한국어 해석. 아직 없는 단어는 `null`. 퍼즐 힌트(`get_puzzle`)에는 보내지 않음
 - `cards[]`: 복습 날짜가 된(숙달 아닌) 단어를 오래 기다린 순으로, `p_limit` 개(1~100, 기본 20)
 - `due_count`: 지금 복습할 단어 전체 수 (홈의 "복습할 단어 n개"에도 쓸 수 있음)
 - `next_review_at`: 아직 날짜가 안 된 단어 중 가장 이른 복습 시각. 복습 알림 예약용 (없으면 `null`)

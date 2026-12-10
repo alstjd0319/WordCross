@@ -312,6 +312,7 @@ class _WordRow extends StatelessWidget {
               const SizedBox(height: 10),
               if (w.definitionEn != null) _Detail(label: '영어 정의', text: w.definitionEn!),
               if (w.example != null) _Detail(label: '예문', text: w.example!, highlight: w.word),
+              if (w.example != null && w.exampleKo != null) _Detail(label: '예문 해석', text: w.exampleKo!),
               if (w.definitionEn == null && w.example == null) const _Detail(label: '설명', text: '아직 영어 정의와 예문이 없어요.'),
               Align(
                 alignment: Alignment.centerRight,
