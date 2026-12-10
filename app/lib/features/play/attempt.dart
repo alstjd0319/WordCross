@@ -402,16 +402,23 @@ class AttemptRecord {
   int get maxScore => totalCount * 100;
 }
 
+/// 풀이를 시작한 뒤 이어 풀 수 있는 시간. 서버가 이보다 오래된 풀이를 포기로 정리한다
+/// (`start_attempt`, `attempt_closed`의 24 hours 와 같은 값).
+const attemptLifetime = Duration(hours: 24);
+
 /// 퍼즐 목록에 보여 줄 내 풀이 상태 (교수님 3주차 피드백).
 enum PuzzleStatus { notStarted, inProgress, finished }
 
 /// 퍼즐 하나에 대한 내 풀이 기록 요약. 제출한 적이 있으면 [finished]이고 최고 점수가 있다.
 class PuzzleProgress {
-  const PuzzleProgress({required this.status, this.bestScore, this.maxScore});
+  const PuzzleProgress({required this.status, this.bestScore, this.maxScore, this.startedAt});
 
   final PuzzleStatus status;
   final int? bestScore;
   final int? maxScore;
+
+  /// 푸는 중인 풀이를 시작한 시각. 퍼즐 상세의 남은 시간 안내에 쓴다.
+  final DateTime? startedAt;
 
   static const none = PuzzleProgress(status: PuzzleStatus.notStarted);
 
@@ -423,7 +430,7 @@ class PuzzleProgress {
   static Map<String, PuzzleProgress> fromRecords(Iterable<AttemptRecord> records, {DateTime? now}) {
     final at = now ?? DateTime.now();
     final best = <String, (int, int)>{};
-    final inProgress = <String>{};
+    final inProgress = <String, DateTime>{};
     for (final r in records) {
       final id = r.puzzleId;
       switch (r.status) {
@@ -431,13 +438,18 @@ class PuzzleProgress {
           final prev = best[id];
           if (prev == null || r.score > prev.$1) best[id] = (r.score, r.maxScore);
         case 'in_progress':
-          if (at.difference(r.startedAt) < const Duration(hours: 24)) inProgress.add(id);
+          if (at.difference(r.startedAt) < attemptLifetime) inProgress[id] = r.startedAt;
       }
     }
     return {
-      for (final id in {...best.keys, ...inProgress})
-        id: inProgress.contains(id)
-            ? PuzzleProgress(status: PuzzleStatus.inProgress, bestScore: best[id]?.$1, maxScore: best[id]?.$2)
+      for (final id in {...best.keys, ...inProgress.keys})
+        id: inProgress.containsKey(id)
+            ? PuzzleProgress(
+                status: PuzzleStatus.inProgress,
+                bestScore: best[id]?.$1,
+                maxScore: best[id]?.$2,
+                startedAt: inProgress[id],
+              )
             : PuzzleProgress(status: PuzzleStatus.finished, bestScore: best[id]!.$1, maxScore: best[id]!.$2),
     };
   }

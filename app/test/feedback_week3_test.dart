@@ -117,8 +117,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('play-close')));
       await tester.pumpAndSettle();
       expect(find.text('그만 풀까요?'), findsOneWidget);
-      expect(find.textContaining('입력하던 글자는 사라져요'), findsOneWidget);
-      expect(find.textContaining('맞힌 단어와 받은 힌트는 저장돼서'), findsOneWidget);
+      expect(find.textContaining('확인하지 않은 글자는 사라져요'), findsOneWidget);
+      expect(find.textContaining('맞힌 단어와 받은 힌트는 저장돼요'), findsOneWidget);
       await tester.tap(find.text('계속 풀기'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('play-close')), findsOneWidget);
@@ -149,7 +149,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('play-close')));
       await tester.pumpAndSettle();
       expect(find.text('그만 풀까요?'), findsOneWidget);
-      expect(find.textContaining('입력하던 글자는 사라져요'), findsNothing);
+      expect(find.textContaining('확인하지 않은 글자는 사라져요'), findsNothing);
     });
 
     testWidgets('아무것도 입력하지 않았으면 묻지 않고 나간다', (tester) async {
