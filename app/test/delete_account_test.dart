@@ -75,7 +75,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(auth.deletes, 1);
     expect(find.text('십자말풀이로 익히는 토익 단어'), findsOneWidget);
-    expect(find.text('계정을 삭제했어요.'), findsOneWidget);
+    expect(find.text('계정을 삭제했어요'), findsOneWidget);
     await expectLater(auth.signIn(email: 'user@example.com', password: 'password1'), throwsA(isA<AuthFailure>()));
   });
 
@@ -98,11 +98,11 @@ void main() {
 
   testWidgets('실패하면 오류를 보여 주고 로그인 상태로 남으며, 다시 시도할 수 있다', (tester) async {
     final auth = await openMyPage(tester);
-    auth.failure = const AuthFailure('서버에 연결하지 못했어요. 네트워크를 확인해 주세요.');
+    auth.failure = const AuthFailure('서버에 연결하지 못했어요\n인터넷 연결을 확인해 주세요');
     await openDialog(tester);
     await tester.tap(find.widgetWithText(FilledButton, '삭제'));
     await tester.pumpAndSettle();
-    expect(find.text('서버에 연결하지 못했어요. 네트워크를 확인해 주세요.'), findsOneWidget);
+    expect(find.text('서버에 연결하지 못했어요\n인터넷 연결을 확인해 주세요'), findsOneWidget);
     expect(auth.currentUser, isNotNull);
 
     auth.failure = null;

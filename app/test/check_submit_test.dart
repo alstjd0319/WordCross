@@ -222,7 +222,7 @@ void main() {
     expect(cellColor(tester, 0, 1), V3Colors.apricot);
 
     await tapCheck(tester);
-    expect(notice(tester), '방금 낸 답이에요\n횟수는 그대로예요');
+    expect(notice(tester), '방금 확인한 답이에요\n횟수는 줄지 않아요');
 
     for (final (i, ch) in ['C', 'D', 'E', 'F'].indexed) {
       await clearWord(tester, 1);
@@ -265,7 +265,7 @@ void main() {
     await openPlay(tester, attempts: repo);
     await type(tester, 'AAAAAA');
     await tapCheck(tester);
-    expect(notice(tester), '연결을 확인해 주세요.');
+    expect(notice(tester), '인터넷 연결을 확인해 주세요');
     expect(cellText(0, 0, 'A'), findsOneWidget);
 
     await tester.tap(find.text('다시 시도'));
@@ -301,7 +301,7 @@ void main() {
     await tapCheck(tester);
 
     await tapSubmit(tester);
-    expect(find.text('아직 23단어 남았어요. 제출할까요?'), findsOneWidget);
+    expect(find.text('아직 23단어 남았어요\n제출할까요?'), findsOneWidget);
     await tester.tap(find.text('계속 풀기'));
     await tester.pumpAndSettle();
     expect(find.text('퍼즐 완료!'), findsNothing);
@@ -375,7 +375,7 @@ void main() {
     await repo.inner.finish(1);
     await type(tester, 'BRANCH');
     await tapCheck(tester);
-    expect(find.text('이 풀이는 끝났어요.'), findsOneWidget);
+    expect(find.text('이미 끝난 퍼즐이에요'), findsOneWidget);
 
     await tester.tap(find.text('다시 시작'));
     await tester.pumpAndSettle();
@@ -391,7 +391,7 @@ void main() {
     await tapSubmit(tester);
     await tester.tap(find.widgetWithText(FilledButton, '제출'));
     await tester.pumpAndSettle();
-    expect(notice(tester), '연결을 확인해 주세요.');
+    expect(notice(tester), '인터넷 연결을 확인해 주세요');
     await tester.tap(find.text('다시 시도'));
     await tester.pumpAndSettle();
     expect(find.text('퍼즐 완료!'), findsOneWidget);
@@ -403,13 +403,13 @@ void main() {
     await type(tester, 'BRANCH');
     await tapCheck(tester);
     expect(find.text('십자말풀이로 익히는 토익 단어'), findsOneWidget);
-    expect(find.text('로그인이 풀렸어요. 다시 로그인해 주세요.'), findsOneWidget);
+    expect(find.text('로그인이 풀렸어요\n다시 로그인해 주세요'), findsOneWidget);
   });
 
   testWidgets('풀이를 시작하지 못하면 오류를 보여 주고 다시 시도한다', (tester) async {
     final repo = newAttempts()..failStart = AttemptError.network;
     await openPlay(tester, attempts: repo);
-    expect(find.text('연결을 확인해 주세요.'), findsOneWidget);
+    expect(find.text('인터넷 연결을 확인해 주세요'), findsOneWidget);
     await tester.tap(find.text('다시 시도'));
     await tester.pumpAndSettle();
     expect(find.byType(PuzzleGrid), findsOneWidget);

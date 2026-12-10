@@ -179,7 +179,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('wrong-delete-LEASE')));
       await tester.pumpAndSettle();
-      expect(find.text('LEASE를 뺄까요?'), findsOneWidget);
+      expect(find.text('LEASE 단어를 뺄까요?'), findsOneWidget);
       await tester.tap(find.text('그대로 두기'));
       await tester.pumpAndSettle();
       expect(repo.deleted, isEmpty);
@@ -191,7 +191,7 @@ void main() {
       expect(repo.deleted, ['LEASE'.hashCode]);
       expect(find.byKey(const ValueKey('wrong-LEASE')), findsNothing);
       expect(find.byKey(const ValueKey('wrong-MERGE')), findsOneWidget);
-      expect(find.text('LEASE를 오답 노트에서 뺐어요.'), findsOneWidget);
+      expect(find.text('LEASE 단어를 오답 노트에서 뺐어요'), findsOneWidget);
     });
 
     testWidgets('빼지 못하면 알리고 단어는 그대로다', (tester) async {
@@ -203,7 +203,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('빼기'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('빼지 못했어요.'), findsOneWidget);
+      expect(find.textContaining('빼지 못했어요'), findsOneWidget);
       expect(find.byKey(const ValueKey('wrong-LEASE')), findsOneWidget);
     });
 
@@ -225,7 +225,7 @@ void main() {
       await openWrongNotes(tester, [ww('LEASE', days: 2)]);
       await tester.tap(find.byKey(const ValueKey('wrong-start-review')));
       await tester.pump();
-      expect(find.text('오늘 복습할 단어가 없어요.'), findsOneWidget);
+      expect(find.text('오늘 복습할 단어가 없어요'), findsOneWidget);
     });
 
     testWidgets('퍼즐을 제출하고 오답 노트로 가면 틀린 단어가 보인다', (tester) async {

@@ -47,7 +47,7 @@ class StatsSection extends ConsumerWidget {
       AsyncError(:final error) => V3Card(
           child: Column(
             children: [
-              Text(error is PuzzleFailure ? error.message : '통계를 불러오지 못했어요.', style: V3Text.body, textAlign: TextAlign.center),
+              Text(error is PuzzleFailure ? error.message : '통계를 불러오지 못했어요', style: V3Text.body, textAlign: TextAlign.center),
               TextButton(onPressed: () => ref.invalidate(myStatsProvider), child: const Text('다시 시도')),
             ],
           ),

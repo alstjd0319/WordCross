@@ -19,7 +19,7 @@ Future<void> offerReminderPermission(BuildContext context, WidgetRef ref) async 
   final yes = await showV3Dialog<bool>(
     context,
     title: '복습 알림을 받을까요?',
-    message: '틀린 단어는 복습할 날이 되면\n${settings.timeLabel}에 하루 한 번 알려 드려요.\n마이페이지에서 언제든 끄거나 시간을 바꿀 수 있어요.',
+    message: '복습할 단어가 있으면\n${settings.timeLabel}에 알려 드려요\n시간은 마이페이지에서 바꿀 수 있어요',
     cancelLabel: '나중에',
     confirmLabel: '알림 받기',
     confirmValue: true,
@@ -41,5 +41,5 @@ Future<void> ensureReminderPermission(BuildContext context, WidgetRef ref) async
   if (ok) return;
   messenger
     ..hideCurrentSnackBar()
-    ..showSnackBar(const SnackBar(content: Text('휴대폰 설정 › 앱 › WordCross › 알림에서 알림을 켜 주세요.')));
+    ..showSnackBar(const SnackBar(content: Text('휴대폰 설정 › 앱 › WordCross › 알림에서 알림을 켜 주세요')));
 }

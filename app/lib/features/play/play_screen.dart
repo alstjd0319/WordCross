@@ -39,7 +39,7 @@ class PlayScreen extends ConsumerWidget {
         child: switch ((puzzle, attempt)) {
           (AsyncData(), AsyncData()) => _PlayView(puzzleId: puzzleId),
           (AsyncError(:final error), _) || (_, AsyncError(:final error)) => _LoadError(
-              message: error is PuzzleFailure ? error.message : '퍼즐을 불러오지 못했어요.',
+              message: error is PuzzleFailure ? error.message : '퍼즐을 불러오지 못했어요',
               onRetry: () {
                 if (puzzle.hasError) ref.invalidate(puzzleProvider(puzzleId));
                 if (attempt.hasError) ref.invalidate(attemptProvider(puzzleId));
@@ -85,13 +85,13 @@ Future<void> _confirmLeave(BuildContext context, PlaySession session) async {
     return;
   }
   // 시간이 지나면 처음부터 다시라는 것을 나가기 전에 알린다 (교수님 12/08 피드백).
-  final saved = '맞힌 단어와 받은 힌트는 저장돼요.\n시작하고 ${attemptLifetime.inHours}시간 안에 이어 풀 수 있어요.';
+  final saved = '맞힌 단어와 받은 힌트는 저장돼요\n시작하고 ${attemptLifetime.inHours}시간 안에 이어 풀 수 있어요';
   final leave = await showV3Dialog<bool>(
     context,
     title: '그만 풀까요?',
     // 서버에는 맞힌 단어·받은 글자 힌트·정답 공개·확인 횟수가 남고, 확인하지 않은 글자만 사라진다.
     message: typed > 0
-        ? '$saved\n확인하지 않은 글자는 사라져요.'
+        ? '$saved\n확인하지 않은 글자는 사라져요'
         : saved,
     cancelLabel: '계속 풀기',
     confirmLabel: '나가기',
@@ -185,7 +185,7 @@ class _PlayView extends ConsumerWidget {
     final ok = await showV3Dialog<bool>(
       context,
       title: '정답을 볼까요?',
-      message: '이 단어는 0점이 되고\n오답 노트에 들어가요.',
+      message: '이 단어는 0점이 되고\n오답 노트에 들어가요',
       cancelLabel: '계속 풀기',
       confirmLabel: '정답 보기',
       confirmValue: true,
@@ -199,8 +199,8 @@ class _PlayView extends ConsumerWidget {
     if (remaining > 0) {
       final ok = await showV3Dialog<bool>(
         context,
-        title: '아직 $remaining단어 남았어요. 제출할까요?',
-        message: '확인하지 않은 단어와\n맞히지 못한 단어는 0점이 돼요.',
+        title: '아직 $remaining단어 남았어요\n제출할까요?',
+        message: '맞히지 못했거나 확인하지 않은\n단어는 0점이 돼요',
         cancelLabel: '계속 풀기',
         confirmLabel: '제출',
         confirmValue: true,
@@ -225,8 +225,8 @@ class _PlayView extends ConsumerWidget {
       case SessionEnd.attemptEnded:
         final restart = await showV3Dialog<bool>(
           context,
-          title: '이 풀이는 끝났어요.',
-          message: '다른 기기에서 제출했거나, 시작한 지 24시간이 지났어요.',
+          title: '이미 끝난 퍼즐이에요',
+          message: '다른 기기에서 제출했거나, 시작한 지 24시간이 지났어요',
           cancelLabel: '닫기',
           confirmLabel: '다시 시작',
           confirmValue: true,

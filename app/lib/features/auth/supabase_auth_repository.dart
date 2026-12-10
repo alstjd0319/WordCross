@@ -66,8 +66,8 @@ class SupabaseAuthRepository implements AuthRepository {
     try {
       await _deleteAccountRpc().timeout(const Duration(seconds: 15));
     } on sb.PostgrestException catch (e) {
-      if (isLoginExpired(e)) throw const AuthFailure('로그인이 풀렸어요. 다시 로그인해 주세요.', loginExpired: true);
-      throw const AuthFailure('계정을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.');
+      if (isLoginExpired(e)) throw const AuthFailure('로그인이 풀렸어요\n다시 로그인해 주세요', loginExpired: true);
+      throw const AuthFailure('계정을 삭제하지 못했어요\n잠시 후 다시 시도해 주세요');
     } catch (_) {
       throw const AuthFailure(_networkMessage);
     }
@@ -78,24 +78,24 @@ class SupabaseAuthRepository implements AuthRepository {
     }
   }
 
-  static const _networkMessage = '서버에 연결하지 못했어요. 네트워크를 확인해 주세요.';
+  static const _networkMessage = '서버에 연결하지 못했어요\n인터넷 연결을 확인해 주세요';
 
   static String _message(sb.AuthException e) {
     switch (e.code) {
       case 'invalid_credentials':
-        return '이메일 또는 비밀번호가 맞지 않아요.';
+        return '이메일 또는 비밀번호가 맞지 않아요';
       case 'user_already_exists':
       case 'email_exists':
-        return '이미 가입된 이메일이에요.';
+        return '이미 가입된 이메일이에요';
       case 'email_not_confirmed':
-        return '이메일 인증을 먼저 마쳐 주세요.';
+        return '이메일 인증을 먼저 마쳐 주세요';
       case 'weak_password':
-        return '비밀번호는 영문과 숫자를 함께 넣어 8자 이상으로 해 주세요.';
+        return '비밀번호는 영문과 숫자를 함께 넣어 8자 이상으로 해 주세요';
       case 'over_email_send_rate_limit':
       case 'over_request_rate_limit':
-        return '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.';
+        return '요청이 너무 많아요\n잠시 후 다시 시도해 주세요';
     }
     if (e is sb.AuthRetryableFetchException) return _networkMessage;
-    return '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.';
+    return '요청을 처리하지 못했어요\n잠시 후 다시 시도해 주세요';
   }
 }

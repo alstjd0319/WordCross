@@ -79,7 +79,7 @@ class HomeScreen extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 4),
-              Text('오늘도 한 판 풀어 볼까요?', style: V3Text.title.copyWith(fontSize: 24)),
+              Text('오늘도 한 판 풀어요', style: V3Text.title.copyWith(fontSize: 24)),
               const SizedBox(height: 16),
               _TodayCard(
                 puzzle: today,
@@ -107,7 +107,7 @@ class HomeScreen extends ConsumerWidget {
               if (recent.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Text('아직 푼 퍼즐이 없어요. 오늘의 퍼즐부터 풀어 볼까요?', style: V3Text.caption),
+                  child: Text('아직 푼 퍼즐이 없어요', style: V3Text.caption),
                 )
               else
                 for (final (i, r) in recent.indexed) ...[
@@ -134,7 +134,7 @@ Future<void> _openResult(BuildContext context, WidgetRef ref, RecentRecord r) as
     if (e.loginExpired) return expireLogin(context, ref);
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('결과를 불러오지 못했어요. ${e.message}')));
+      ..showSnackBar(SnackBar(content: Text('결과를 불러오지 못했어요\n${e.message}')));
   }
 }
 
@@ -203,7 +203,7 @@ class _TodayCard extends StatelessWidget {
                     Text('오늘의 퍼즐', style: V3Text.caption.copyWith(fontFamily: V3Fonts.jua, color: V3Colors.cocoa)),
                     const SizedBox(height: 4),
                     Text(
-                      p?.title ?? (failed ? '오늘의 퍼즐을 불러오지 못했어요' : '퍼즐을 불러오는 중이에요'),
+                      p?.title ?? (failed ? '오늘의 퍼즐을 불러오지 못했어요' : '불러오는 중'),
                       style: V3Text.title.copyWith(fontSize: p == null ? 18 : 26),
                     ),
                     if (p != null) ...[
@@ -325,7 +325,7 @@ class _ReviewRow extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        due == null || due > 0 ? '틀린 단어를 오답 노트에서 다시 봐요' : '오늘 복습할 단어를 다 봤어요',
+                        due == null || due > 0 ? '틀린 단어를 복습해요' : '오늘은 복습할 단어가 없어요',
                         style: V3Text.caption.copyWith(fontSize: 12.5),
                       ),
                     ],

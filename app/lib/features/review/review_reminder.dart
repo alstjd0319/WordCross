@@ -34,8 +34,8 @@ DateTime? nextReminderAt({
 }
 
 /// 알림 제목·문구. 매일 되풀이하는 알림이라 그날그날 달라지는 단어 수는 넣지 않는다.
-const reminderTitle = 'WordCross 복습 시간이에요';
-const reminderText = '복습할 단어가 기다리고 있어요. 복습 카드로 다시 만나 봐요.';
+const reminderTitle = '오늘 복습할 단어가 있어요';
+const reminderText = '오답 노트에서 복습을 시작해 주세요';
 
 /// 기기 알림 예약. main 에서 실제 구현(flutter_local_notifications)으로 덮어쓴다. 테스트·기본값은 아무것도 하지 않는다.
 abstract interface class ReminderScheduler {

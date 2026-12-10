@@ -19,7 +19,7 @@ class FakePuzzleRepository implements PuzzleRepository {
   @override
   Future<PuzzleData> fetchPuzzle(String puzzleId) async {
     final json = _puzzles[puzzleId];
-    if (json == null) throw const PuzzleFailure('퍼즐을 찾을 수 없어요.');
+    if (json == null) throw const PuzzleFailure('퍼즐을 찾을 수 없어요');
     return _parse(json);
   }
 }

@@ -44,7 +44,7 @@ class _FailingRepository implements PuzzleRepository {
   @override
   Future<List<PuzzleSummary>> listPuzzles() async {
     calls++;
-    throw const PuzzleFailure('퍼즐 목록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.');
+    throw const PuzzleFailure('퍼즐 목록을 불러오지 못했어요\n인터넷 연결을 확인해 주세요');
   }
 
   @override
@@ -118,7 +118,7 @@ void main() {
     expect(find.text('${first.wordCount}개'), findsOneWidget);
     expect(find.text('약 $minutes분'), findsOneWidget);
     // 규칙 카드는 작은 화면에서 아래쪽이라 스크롤해서 확인한다.
-    final rule = find.text('가로 $across개 · 세로 ${first.wordCount - across}개 단어가 들어 있어요');
+    final rule = find.text('단어: 가로 $across개 · 세로 ${first.wordCount - across}개');
     await tester.scrollUntilVisible(rule, 120, scrollable: find.byType(Scrollable).first);
     expect(rule, findsOneWidget);
 
@@ -154,7 +154,7 @@ void main() {
     final router = ProviderScope.containerOf(tester.element(find.byType(MaterialApp))).read(routerProvider);
     router.go(Routes.puzzleDetailPath('nope-999'));
     await tester.pumpAndSettle();
-    expect(find.text('퍼즐을 찾을 수 없어요.'), findsOneWidget);
+    expect(find.text('퍼즐을 찾을 수 없어요'), findsOneWidget);
     expect(find.text('다시 시도'), findsOneWidget);
   });
 
@@ -166,7 +166,7 @@ void main() {
   testWidgets('불러오지 못하면 오류와 다시 시도 버튼을 보여 준다', (tester) async {
     final repo = _FailingRepository();
     await openPuzzleTab(tester, repo);
-    expect(find.text('퍼즐 목록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'), findsOneWidget);
+    expect(find.text('퍼즐 목록을 불러오지 못했어요\n인터넷 연결을 확인해 주세요'), findsOneWidget);
 
     // 홈(로컬 모드의 오늘의 퍼즐)도 목록을 읽으므로, 다시 시도 전후로 센다.
     final before = repo.calls;

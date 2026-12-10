@@ -47,7 +47,7 @@ class PuzzleDetailScreen extends ConsumerWidget {
         child: switch (puzzle) {
           AsyncData(:final value) => _Detail(puzzle: value, status: progress.status, expiry: expiryNotice(progress, now)),
           AsyncError(:final error) => LoadErrorView(
-              message: error is PuzzleFailure ? error.message : '퍼즐을 불러오지 못했어요.',
+              message: error is PuzzleFailure ? error.message : '퍼즐을 불러오지 못했어요',
               onRetry: () => ref.invalidate(puzzleProvider(puzzleId)),
             ),
           _ => const Center(child: CircularProgressIndicator()),
@@ -135,7 +135,7 @@ class _Detail extends StatelessWidget {
                     const DashedDivider(),
                     const _Rule(icon: Icons.visibility_outlined, text: '글자 힌트는 단어당 2번, 막히면 정답 공개'),
                     const DashedDivider(),
-                    _Rule(icon: Icons.menu_book_outlined, text: '가로 $across개 · 세로 $down개 단어가 들어 있어요'),
+                    _Rule(icon: Icons.menu_book_outlined, text: '단어: 가로 $across개 · 세로 $down개'),
                   ],
                 ),
               ),

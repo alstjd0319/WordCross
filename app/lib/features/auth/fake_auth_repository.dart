@@ -24,14 +24,14 @@ class FakeAuthRepository implements AuthRepository {
   @override
   Future<void> signIn({required String email, required String password}) async {
     final key = email.trim().toLowerCase();
-    if (_users[key] != password) throw const AuthFailure('이메일 또는 비밀번호가 맞지 않아요.');
+    if (_users[key] != password) throw const AuthFailure('이메일 또는 비밀번호가 맞지 않아요');
     _set(AppUser(id: 'local-$key', email: key, nickname: _nicknames[key]));
   }
 
   @override
   Future<SignUpResult> signUp({required String email, required String password, required String nickname}) async {
     final key = email.trim().toLowerCase();
-    if (_users.containsKey(key)) throw const AuthFailure('이미 가입된 이메일이에요.');
+    if (_users.containsKey(key)) throw const AuthFailure('이미 가입된 이메일이에요');
     _users[key] = password;
     _nicknames[key] = nickname.trim();
     _set(AppUser(id: 'local-$key', email: key, nickname: _nicknames[key]));
@@ -44,7 +44,7 @@ class FakeAuthRepository implements AuthRepository {
   @override
   Future<void> deleteAccount() async {
     final email = _current?.email;
-    if (email == null) throw const AuthFailure('로그인이 풀렸어요. 다시 로그인해 주세요.');
+    if (email == null) throw const AuthFailure('로그인이 풀렸어요\n다시 로그인해 주세요');
     _users.remove(email);
     _nicknames.remove(email);
     _set(null);

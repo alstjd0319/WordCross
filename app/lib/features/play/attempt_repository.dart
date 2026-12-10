@@ -5,28 +5,28 @@ import 'puzzle_repository.dart';
 /// 풀이 RPC가 실패한 까닭. 서버 예외 메시지(`supabase/README.md` 오류 표)와 짝을 이룬다.
 enum AttemptError {
   /// 서버에 닿지 못했거나 응답을 받지 못함. 같은 요청 번호로 다시 보내도 된다.
-  network('연결을 확인해 주세요.'),
-  notAuthenticated('로그인이 풀렸어요. 다시 로그인해 주세요.'),
-  puzzleNotFound('퍼즐을 찾을 수 없어요.'),
+  network('인터넷 연결을 확인해 주세요'),
+  notAuthenticated('로그인이 풀렸어요\n다시 로그인해 주세요'),
+  puzzleNotFound('퍼즐을 찾을 수 없어요'),
 
   /// 없는 기록이거나, 제출했거나, 24시간이 지나 포기 처리된 기록.
-  attemptEnded('이 풀이는 끝났어요.'),
-  invalidGuess('단어의 칸을 모두 채워 주세요.'),
+  attemptEnded('이미 끝난 퍼즐이에요'),
+  invalidGuess('이 단어의 빈칸을 모두 채워 주세요'),
   noTriesLeft('확인을 5번 다 썼어요\n정답 공개만 할 수 있어요'),
-  noHintsLeft('이 단어의 글자 힌트를 다 썼어요.'),
+  noHintsLeft('이 단어의 글자 힌트를 다 썼어요'),
 
   /// 단어의 모든 칸이 이미 보임 (교차하는 단어로 채워졌거나 힌트로 받음).
-  nothingToReveal('이미 모든 글자가 보여요.'),
+  nothingToReveal('이미 모든 글자가 보여요'),
 
   /// 정답을 모르는 로컬 모드에서 글자 힌트·정답 공개를 누름.
-  unavailable('로컬 모드에서는 쓸 수 없어요.'),
+  unavailable('로컬 모드에서는 쓸 수 없어요'),
 
   /// 서버에 아직 그 함수가 없음 (글자 힌트·정답 공개·오답 노트 RPC가 만들어지기 전).
-  notReady('아직 서버에 준비되지 않은 기능이에요.'),
+  notReady('아직 쓸 수 없는 기능이에요'),
 
   /// 복습 카드의 단어가 오답 노트에서 빠졌거나 이미 숙달됨 (`not_in_wrong_notes`, `already_mastered`). 그 카드는 넘긴다.
-  cardGone('오답 노트에서 빠졌거나 이미 숙달한 단어예요.'),
-  unknown('처리하지 못했어요\n잠시 후 다시 해 주세요');
+  cardGone('오답 노트에서 빠졌거나 이미 숙달한 단어예요'),
+  unknown('처리하지 못했어요\n잠시 후 다시 시도해 주세요');
 
   const AttemptError(this.message);
 
