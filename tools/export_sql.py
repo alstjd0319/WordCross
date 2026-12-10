@@ -23,12 +23,26 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 # ETS 교재 단어를 합친 파일(merge_ets.py, 커밋 안 함)이 있으면 그것을 쓴다.
 WORDS_CSV = next(p for p in (ROOT / "data" / "words_ets.csv", ROOT / "data" / "words.csv") if p.exists())
+EXAMPLE_KO_CSV = ROOT / "data" / "example_ko.csv"
 PUZZLE_DIR = ROOT / "data" / "puzzles"
 TEMPLATE_DIR = ROOT / "data" / "templates"
 OUT = ROOT / "supabase" / "seed.sql"
 
 WORD_COLS = ["word", "type", "level", "pos", "meaning_ko", "definition_en",
-             "example", "example_blank", "example_ref", "source", "reviewed"]
+             "example", "example_blank", "example_ref", "example_ko", "source", "reviewed"]
+
+
+def load_example_ko(meta: dict[str, dict]) -> None:
+    """data/example_ko.csv 의 예문 해석을 단어에 붙인다.
+
+    적힌 영어 예문이 지금 예문과 다르면(예문을 나중에 고침) 틀린 해석이므로 쓰지 않는다.
+    """
+    with open(EXAMPLE_KO_CSV, newline="", encoding="utf-8") as f:
+        ko = {r["word"]: r for r in csv.DictReader(f)}
+    for word, r in meta.items():
+        k = ko.get(word)
+        r["example_ko"] = k["example_ko"].strip() if k and r["example"] and k["example"] == r["example"] else ""
+        r["stale_ko"] = bool(k and k["example"] != r["example"])
 
 
 def q(v) -> str:
@@ -55,6 +69,7 @@ def main() -> None:
 
     with open(WORDS_CSV, newline="", encoding="utf-8") as f:
         meta = {r["word"]: r for r in csv.DictReader(f)}
+    load_example_ko(meta)
     puzzles = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(PUZZLE_DIR.glob("*.json"))]
     puzzles = [p for p in puzzles if args.all or p["reviewed"]]
     used = sorted({w["word"] for p in puzzles for w in p["words"]})
@@ -114,6 +129,12 @@ def main() -> None:
     args.out.write_text("\n".join(out) + "\n", encoding="utf-8")
     shown = args.out.relative_to(ROOT) if args.out.is_relative_to(ROOT) else args.out
     print(f"검수 완료 퍼즐의 단어 {len(approved_words)}개를 reviewed=true 로")
+    no_ko = [w for w in used if meta[w]["example"] and not meta[w]["example_ko"]]
+    stale = [w for w in no_ko if meta[w]["stale_ko"]]
+    if not args.all_words:
+        print(f"예문 해석 {sum(bool(meta[w]['example_ko']) for w in used)}개, 해석 없는 예문 {len(no_ko)}개 {no_ko[:10]}")
+    if stale:
+        print(f"예문이 바뀌어 쓰지 않은 해석 {len(stale)}개: {stale[:10]} → data/example_ko.csv 를 고치세요")
     print(f"저장: {shown} (퍼즐 {len(puzzles)}개, 단어 {len(used)}개, 공개 {'전체(개발용)' if args.dev else '검수 완료만'})")
 
 

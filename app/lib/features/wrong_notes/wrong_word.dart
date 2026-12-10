@@ -19,6 +19,7 @@ class WrongWord {
     this.meaningKo,
     this.definitionEn,
     this.example,
+    this.exampleKo,
     this.wrongCount = 1,
     this.box = 1,
     this.mastered = false,
@@ -31,6 +32,7 @@ class WrongWord {
         meaningKo: _text(j['meaning_ko']),
         definitionEn: _text(j['definition_en']),
         example: _text(j['example']),
+        exampleKo: _text(j['example_ko']),
         wrongCount: _int(j['wrong_count'], 1),
         box: _int(j['box'], 1),
         nextReviewAt: DateTime.parse(j['next_review_at'] as String),
@@ -45,6 +47,9 @@ class WrongWord {
 
   /// 원문 예문 (정답 단어가 들어 있음).
   final String? example;
+
+  /// 예문의 한국어 해석 (`example_ko`). 아직 없는 단어는 null.
+  final String? exampleKo;
   final int wrongCount;
 
   /// 복습 상자: 1(1일 뒤), 2(3일 뒤). 기획서 4장 Leitner 방식.

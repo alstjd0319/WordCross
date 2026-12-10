@@ -62,9 +62,10 @@ void main() {
     test('get_wrong_words 행을 읽는다', () {
       final w = WrongWord.fromJson({
         'word_id': 5, 'word': 'lease', 'meaning_ko': '임대하다', 'definition_en': ' ', 'example': 'They lease it.',
+        'example_ko': '그들은 그것을 임대한다.',
         'wrong_count': 2, 'box': 2, 'next_review_at': '2026-12-03T00:00:00Z', 'mastered': false,
       });
-      expect((w.word, w.meaningKo, w.definitionEn, w.wrongCount, w.box), ('LEASE', '임대하다', null, 2, 2));
+      expect((w.word, w.meaningKo, w.definitionEn, w.exampleKo, w.wrongCount, w.box), ('LEASE', '임대하다', null, '그들은 그것을 임대한다.', 2, 2));
     });
 
     test('상태와 남은 날', () {
@@ -152,6 +153,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Definition of LEASE'), findsOneWidget);
       expect(find.text('We use the LEASE here.'), findsOneWidget);
+      expect(find.text('예문 해석'), findsNothing); // 해석이 없는 단어
+    });
+
+    testWidgets('예문 해석이 있으면 예문 아래에 보여 준다', (tester) async {
+      final word = WrongWord(
+        wordId: 1,
+        word: 'LEASE',
+        example: 'We signed the lease.',
+        exampleKo: '우리는 임대 계약서에 서명했다.',
+        nextReviewAt: DateTime.now(),
+      );
+      await openWrongNotes(tester, [word]);
+      expect(find.text('우리는 임대 계약서에 서명했다.'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('wrong-LEASE')));
+      await tester.pumpAndSettle();
+      expect(find.text('예문 해석'), findsOneWidget);
+      expect(find.text('우리는 임대 계약서에 서명했다.'), findsOneWidget);
     });
 
     testWidgets('펼친 단어는 먼저 묻고 오답 노트에서 뺄 수 있다', (tester) async {

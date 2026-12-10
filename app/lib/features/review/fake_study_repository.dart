@@ -40,6 +40,7 @@ class FakeStudyRepository implements StudyRepository {
             // 로컬 모드는 정답을 몰라 철자가 ??? 일 수 있어 그대로 정규식에 넣지 않는다.
             exampleBlank: w.example?.replaceAll(RegExp(RegExp.escape(w.word), caseSensitive: false), '_____'),
             example: w.example,
+            exampleKo: w.exampleKo,
             box: w.box,
             wrongCount: w.wrongCount,
           ),
@@ -80,6 +81,7 @@ class FakeStudyRepository implements StudyRepository {
         meaningKo: w.meaningKo,
         definitionEn: w.definitionEn,
         example: w.example,
+        exampleKo: w.exampleKo,
         wrongCount: w.wrongCount,
         box: box,
         nextReviewAt: next,

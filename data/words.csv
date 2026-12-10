@@ -676,7 +676,7 @@ INSURGENT,learn,advanced,1190,형용사,반역자,"Rebellious, opposing authorit
 SCRIPT,learn,intermediate,1191,명사,"문서, 문장",A writing,The Arabic script was replaced by the Roman alphabet.,The Arabic _____ was replaced by the Roman alphabet.,tatoeba:67421,BSL,false
 RELEVANCE,learn,advanced,1192,명사,관련성,The property or state of being relevant or pertinent,This has no relevance to my background.,This has no _____ to my background.,tatoeba:1107841,BSL,false
 COMPLEMENT,learn,advanced,1193,명사,,The whole working force of a vessel,A complete intransitive verb takes neither complement nor object.,A complete intransitive verb takes neither _____ nor object.,tatoeba:328554,BSL,false
-ORAL,learn,intermediate,1194,형용사,"구두의, 입의",Relating to the mouth,Ziri was getting oral sex from a local prostitute.,Ziri was getting _____ sex from a local prostitute.,tatoeba:10214184,BSL,false
+ORAL,learn,intermediate,1194,형용사,"구두의, 입의","Spoken, not written; or relating to the mouth",She gave an oral report to the class.,She gave an _____ report to the class.,team,BSL,false
 SETUP,learn,advanced,1195,명사,"설정, 구성",Equipment designed for a particular purpose,I ran setup and then the whole thing crashed.,I ran _____ and then the whole thing crashed.,tatoeba:9453007,BSL,false
 NOTABLE,learn,advanced,1196,형용사,현저하다,Worthy of note,The area is notable for its scenery and wildlife.,The area is _____ for its scenery and wildlife.,tatoeba:45140,BSL,false
 TRANCHE,learn,advanced,1197,명사,"분할 발행분, 일부","A slice, section or portion",The Chinese government disbursed the second tranche of the money.,The Chinese government disbursed the second _____ of the money.,tatoeba:5586445,BSL,false
@@ -903,7 +903,7 @@ SHEER,learn,intermediate,1532,형용사,,Complete; nothing but,Sheer badness is 
 ELECTORATE,learn,advanced,1533,명사,유권자,"The collective people of a country, state, or electoral district who are entitled to vote",The electorate is largely uninterested in the lackluster candidates.,The _____ is largely uninterested in the lackluster candidates.,tatoeba:2399363,BSL,false
 REALIZATION,learn,advanced,1534,명사,"실현, 깨달음",An act of figuring out or becoming aware,None of these plans ever come anywhere near realization.,None of these plans ever come anywhere near _____.,tatoeba:55232,BSL,false
 SCRATCH,learn,intermediate,1538,동사,"긁다, 할퀴다","To rub a surface with a sharp object, especially by a living creature to remove itching with nails, claws, etc",The cat will scratch you if you provoke it.,The cat will _____ you if you provoke it.,tatoeba:50061,BSL,false
-DISSENT,learn,advanced,1539,동사,"반대, 이의",To disagree,"Within the rape crisis movement, Greensite's dissent is significant.","Within the rape crisis movement, Greensite's _____ is significant.",tatoeba:29543,BSL,false
+DISSENT,learn,advanced,1539,동사,"반대, 이의",Disagreement with an official opinion or decision,The plan was approved without dissent.,The plan was approved without _____.,team,BSL,false
 PIT,learn,intermediate,1540,명사,"구멍, 구덩이",A hole in the ground,It's the first time I've swallowed a peach pit!,It's the first time I've swallowed a peach _____!,tatoeba:1725470,BSL,false
 INTRIGUE,learn,advanced,1541,명사,음모,To make someone interested or curious,He watches for an opportunity to intrigue against his rival.,He watches for an opportunity to _____ against his rival.,tatoeba:295286,BSL,false
 PATCH,learn,intermediate,1542,명사,"밭, 패치","A piece of cloth, or other suitable material, sewed or otherwise fixed upon a garment to repair or strengthen it, especially upon an old garment to cover a hole","Patch the call through to my office, will you?","_____ the call through to my office, will you?",tatoeba:2063228,BSL,false
@@ -1486,7 +1486,7 @@ UNFAMILIAR,learn,intermediate,477,형용사,익숙하지 않은,not well known,I
 ACTRESS,learn,intermediate,478,명사,"여배우, 여우",a female actor,It was said that that lady was an actress.,It was said that that lady was an _____.,tatoeba:44268,TSL,false
 ADJACENT,learn,advanced,479,형용사,,"next to, beside",Check this room while I check the adjacent one.,Check this room while I check the _____ one.,tatoeba:9867706,TSL,false
 ALTERNATE,learn,advanced,480,형용사,,another option,There are pictures on alternate pages of the book.,There are pictures on _____ pages of the book.,tatoeba:43937,TSL,false
-ESCORT,learn,advanced,482,명사,"안내하다, 호위하다",to go with someone,Are you sure it's safe to hire an escort online?,Are you sure it's safe to hire an _____ online?,tatoeba:8684875,TSL,false
+ESCORT,learn,advanced,482,명사,"안내하다, 호위하다",to go with someone,A guard will escort you to the office.,A guard will _____ you to the office.,team,TSL,false
 INEXPENSIVE,learn,intermediate,483,형용사,"싼, 싸다",having a low price,Tom and Mary furnished their house with inexpensive furniture.,Tom and Mary furnished their house with _____ furniture.,tatoeba:1029848,TSL,false
 MASK,learn,beginner,484,명사,"가면, 탈",something that covers your face,A friend of mine made it with a mask.,A friend of mine made it with a _____.,tatoeba:1859220,TSL,false
 PURCHASER,learn,advanced,485,명사,구매자,someone who buys things,,,,TSL,false
@@ -3462,7 +3462,7 @@ ENGINEER,fill,intermediate,1312,동사,"엔지니어, 기사",To plan or achieve
 QUIET,fill,beginner,1313,형용사,조용하다,With little or no sound,Please be quiet for mercy's sake during the lesson.,Please be _____ for mercy's sake during the lesson.,tatoeba:64698,NGSL,false
 INSURANCE,fill,beginner,1314,명사,"보험, 보험업계",A means of indemnity against a future occurrence of an uncertain event,"You pay 10,000 yen a month as an insurance premium.","You pay 10,000 yen a month as an _____ premium.",tatoeba:44060,NGSL,false
 NURSE,fill,beginner,1315,명사,"간호원, 간호사","Anyone performing this role, regardless of training or profession",The nurse will tell you how to do it.,The _____ will tell you how to do it.,tatoeba:20988,NGSL,false
-DIVIDE,fill,intermediate,1316,동사,"나누다, 가르다",To split or separate (something) into two or more parts,It's better to divide the corpse into five pieces.,It's better to _____ the corpse into five pieces.,tatoeba:7918397,NGSL,false
+DIVIDE,fill,intermediate,1316,동사,"나누다, 가르다",To split or separate (something) into two or more parts,Let's divide the work into three parts.,Let's _____ the work into three parts.,team,NGSL,false
 LENGTH,fill,intermediate,1317,명사,길이,The distance measured along the longest dimension of an object,Measure the length of the stick with a ruler.,Measure the _____ of the stick with a ruler.,tatoeba:30346,NGSL,false
 PACKAGE,fill,beginner,1319,명사,"패키지, 짐","Something which consists of various components, such as a piece of computer software",Tom wrapped the package and tied it with strings.,Tom wrapped the _____ and tied it with strings.,tatoeba:682190,NGSL,false
 SOMEWHERE,fill,beginner,1320,부사,어딘가에,In an uncertain or unspecified location,The balloon was carried away somewhere by the wind.,The balloon was carried away _____ by the wind.,tatoeba:44173,NGSL,false
@@ -4195,7 +4195,7 @@ TIGHT,fill,beginner,2083,형용사,"빡빡한, 꽉 끼는",Firmly held together,
 WET,fill,beginner,2084,형용사,"젖은, 젖다","Made up of liquid or moisture, usually (but not always) water",I was caught in the rain and got wet.,I was caught in the rain and got _____.,tatoeba:26767,NGSL,false
 SECONDARY,fill,intermediate,2085,형용사,"부차적인, 중등의",Originating from a deputy or delegated person or body,"In my understanding, Robinson treats this element as secondary.","In my understanding, Robinson treats this element as _____.",tatoeba:252049,NGSL,false
 WELFARE,fill,intermediate,2086,명사,"행복, 복지","Health, safety, happiness and prosperity",Penicillin has contributed much to the welfare of mankind.,Penicillin has contributed much to the _____ of mankind.,tatoeba:33919,NGSL,false
-RECRUIT,fill,advanced,2087,명사,"신병, 징집병",To find and hire new people,Jim was trying to recruit young Belgians for ISIS.,Jim was trying to _____ young Belgians for ISIS.,tatoeba:6727892,NGSL,false
+RECRUIT,fill,advanced,2087,명사,"신병, 징집병",To find and hire new people,We need to recruit two new engineers.,We need to _____ two new engineers.,team,NGSL,false
 EXCLUDE,fill,advanced,2088,동사,제외하다,To bar (someone or something) from entering,Who do you want to exclude from the will?,Who do you want to _____ from the will?,tatoeba:11822785,NGSL,false
 STRING,fill,intermediate,2089,명사,"끈, 문자열","A long, thin and flexible structure made from threads twisted together",Lend me something with which to cut the string.,Lend me something with which to cut the _____.,tatoeba:25250,NGSL,false
 CLOUD,fill,intermediate,2090,명사,"구름, 클라우드",A visible mass of water droplets suspended in the air,The cloud was in the shape of a bear.,The _____ was in the shape of a bear.,tatoeba:49571,NGSL,false

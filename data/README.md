@@ -35,6 +35,10 @@
 - `hint_overrides.csv`: 사람이 고친 힌트. 사전·교재 데이터보다 우선 적용된다
   - 열: `word`, `meaning_ko`, `definition_en`, `example`(정답 단어가 그대로 든 문장, 빈칸은 자동), `note`
   - 빈 칸은 원래 값을 그대로 둔다
+- `example_ko.csv`: 예문의 한국어 해석 (직접 번역). 오답 노트와 복습 카드에 나온다
+  - 열: `word`, `example`(번역한 영어 예문), `example_ko`
+  - 해석을 고칠 때는 이 파일의 `example_ko` 를 바로 고친다
+  - `example` 이 지금 예문과 다르면 `export_sql.py` 가 그 해석을 쓰지 않고 알려 준다. 예문을 바꾸면 이 파일의 `example` 과 `example_ko` 도 함께 고친다
 - `meanings_ko_draft.csv`: Wiktionary 에 한국어 번역이 없던 단어의 뜻 초안 (직접 작성)
 - 검수 완료 표시: 퍼즐을 직접 풀어 보고 `python3 tools/review_puzzle.py <id> --approve` 하면,
   `export_sql.py` 가 그 퍼즐과 퍼즐에 든 단어를 모두 `reviewed=true` 로 DB 에 넣는다 (기획서 7장)
