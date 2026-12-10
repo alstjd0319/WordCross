@@ -103,8 +103,12 @@ class _ReviewSessionState extends ConsumerState<_ReviewSession> with SingleTicke
   bool _sending = false;
   int _known = 0, _unknown = 0, _mastered = 0;
 
-  // 지금 카드의 입력 상태
-  final List<String> _typed = [];
+  // 지금 카드의 입력 상태: 칸마다 글자(빈 칸은 null)와 지금 칸. 풀이 화면처럼 칸을 눌러 고를 수 있다.
+  late List<String?> _letters = _emptyLetters();
+  int _cursor = 0;
+
+  List<String?> _emptyLetters() => List.filled(_card.word.length, null);
+  bool get _full => !_letters.contains(null);
 
   /// 확인한 답 (틀린 것만 남는다: 맞히면 바로 결과로 간다).
   final List<String> _tries = [];
@@ -140,7 +144,8 @@ class _ReviewSessionState extends ConsumerState<_ReviewSession> with SingleTicke
   void _next() {
     setState(() {
       _index++;
-      _typed.clear();
+      if (!_done) _letters = _emptyLetters();
+      _cursor = 0;
       _tries.clear();
       _hint = false;
       _wrong = false;
@@ -151,25 +156,36 @@ class _ReviewSessionState extends ConsumerState<_ReviewSession> with SingleTicke
     if (_done) _refreshStudy();
   }
 
+  /// 풀이 화면과 같은 규칙: 지금 칸에 쓰고(있던 글자는 바꾼다) 다음 칸으로. 마지막 칸에서는 머문다.
   void _type(String letter) {
-    if (_result != null || _typed.length >= _card.word.length) return;
+    if (_result != null) return;
     setState(() {
-      _typed.add(letter);
+      _letters[_cursor] = letter;
+      if (_cursor < _letters.length - 1) _cursor++;
       _wrong = false;
     });
   }
 
+  /// 지금 칸에 글자가 있으면 지우고, 비어 있으면 앞 칸으로 가서 지운다.
   void _backspace() {
-    if (_result != null || _typed.isEmpty) return;
+    if (_result != null) return;
+    if (_letters[_cursor] == null && _cursor == 0) return;
     setState(() {
-      _typed.removeLast();
+      if (_letters[_cursor] == null) _cursor--;
+      _letters[_cursor] = null;
       _wrong = false;
     });
+  }
+
+  /// 칸을 눌러(또는 ←/→ 로) 지금 칸을 옮긴다. 중간 글자만 고칠 때.
+  void _moveTo(int i) {
+    if (_result != null || i < 0 || i >= _letters.length || i == _cursor) return;
+    setState(() => _cursor = i);
   }
 
   void _check() {
-    if (_result != null || _typed.length < _card.word.length) return;
-    final answer = _typed.join();
+    if (_result != null || !_full) return;
+    final answer = _letters.join();
     setState(() {
       if (answer == _card.word) {
         _result = true;
@@ -253,6 +269,8 @@ class _ReviewSessionState extends ConsumerState<_ReviewSession> with SingleTicke
       _type(letter);
     } else if (key == LogicalKeyboardKey.backspace) {
       _backspace();
+    } else if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.arrowRight) {
+      _moveTo(_cursor + (key == LogicalKeyboardKey.arrowLeft ? -1 : 1));
     } else if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter) {
       // 길게 눌러 반복되는 Enter 로 확인과 다음 카드가 한꺼번에 눌리지 않게 처음 누를 때만.
       if (event is KeyDownEvent) _result == null ? _check() : _send();
@@ -305,7 +323,9 @@ class _ReviewSessionState extends ConsumerState<_ReviewSession> with SingleTicke
           Expanded(
             child: _CardView(
               card: card,
-              typed: _typed,
+              letters: _letters,
+              cursor: _cursor,
+              onTapLetter: _moveTo,
               tries: _tries,
               hint: _hint,
               wrong: _wrong,
@@ -342,7 +362,7 @@ class _ReviewSessionState extends ConsumerState<_ReviewSession> with SingleTicke
                           key: const ValueKey('review-check'),
                           label: '확인',
                           color: V3Colors.peach,
-                          onTap: _typed.length == card.word.length ? _check : null,
+                          onTap: _full ? _check : null,
                         ),
                       ),
                     ],
@@ -374,7 +394,9 @@ class _ReviewSessionState extends ConsumerState<_ReviewSession> with SingleTicke
 class _CardView extends StatelessWidget {
   const _CardView({
     required this.card,
-    required this.typed,
+    required this.letters,
+    required this.cursor,
+    required this.onTapLetter,
     required this.tries,
     required this.hint,
     required this.wrong,
@@ -383,7 +405,9 @@ class _CardView extends StatelessWidget {
   });
 
   final ReviewCard card;
-  final List<String> typed;
+  final List<String?> letters;
+  final int cursor;
+  final ValueChanged<int> onTapLetter;
   final List<String> tries;
   final bool hint;
   final bool wrong;
@@ -439,7 +463,9 @@ class _CardView extends StatelessWidget {
           const SizedBox(height: 10),
           _AnswerArea(
             card: card,
-            typed: typed,
+            letters: letters,
+            cursor: cursor,
+            onTapLetter: onTapLetter,
             tries: tries,
             wrong: wrong,
             result: result,
@@ -519,7 +545,9 @@ class _ExplainSlot extends StatelessWidget {
 class _AnswerArea extends StatelessWidget {
   const _AnswerArea({
     required this.card,
-    required this.typed,
+    required this.letters,
+    required this.cursor,
+    required this.onTapLetter,
     required this.tries,
     required this.wrong,
     required this.result,
@@ -528,7 +556,9 @@ class _AnswerArea extends StatelessWidget {
   });
 
   final ReviewCard card;
-  final List<String> typed;
+  final List<String?> letters;
+  final int cursor;
+  final ValueChanged<int> onTapLetter;
   final List<String> tries;
   final bool wrong;
   final bool? result;
@@ -540,9 +570,9 @@ class _AnswerArea extends StatelessWidget {
   /// 방금 틀린 답에서 틀린 글자 (Figma 4-2c, 민성 제안서): 고치기 전까지 그 글자만 빨갛다.
   /// 지우거나 다른 글자로 바꾸면 그 칸은 풀린다.
   bool _wrongAt(int i) {
-    if (result != null || tries.isEmpty || i >= typed.length) return false;
+    if (result != null || tries.isEmpty || letters[i] == null) return false;
     final last = tries.last;
-    return i < last.length && typed[i] == last[i] && typed[i] != card.word[i];
+    return i < last.length && letters[i] == last[i] && letters[i] != card.word[i];
   }
 
   @override
@@ -555,11 +585,13 @@ class _AnswerArea extends StatelessWidget {
           '정답은 ${card.word}예요',
           tries.isEmpty ? '몰랐음 · 내일 다시 나와요' : '내가 쓴 답: ${tries.join(' → ')} · 내일 다시 나와요',
         ),
-      null when wrong => (V3Colors.cream, '아니에요. 한 번 더 해 볼까요?', '기회 ${_maxTries - tries.length}번 남음 · 틀린 글자를 고쳐서 다시 확인해요'),
+      // 한 번 틀린 뒤에는 글자를 고치는 동안에도 남은 기회를 보여 준다 (제목은 방금 틀렸을 때만 빨갛다).
+      null when tries.isNotEmpty => (V3Colors.cream, '아니에요. 한 번 더 해 볼까요?', '기회 ${_maxTries - tries.length}번 남음 · 틀린 글자를 고쳐서 다시 확인해요'),
       null => (V3Colors.cream, '뜻에 맞는 단어를 입력해요', '$n글자 · 확인은 $_maxTries번까지 할 수 있어요'),
     };
     final definition = result != null && showDefinition ? card.definitionEn : null;
-    final letters = result != null ? card.word.split('') : typed;
+    final shown = result != null ? card.word.split('') : letters;
+    final typed = letters.whereType<String>().length;
     return Container(
       key: const ValueKey('review-answer'),
       height: height,
@@ -581,7 +613,7 @@ class _AnswerArea extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Semantics(
-            label: result != null ? '정답 ${card.word}' : '입력한 글자 ${typed.join()}, ${typed.length} / $n',
+            label: result != null ? '정답 ${card.word}' : '입력한 글자 ${letters.map((l) => l ?? '_').join()}, $typed / $n',
             excludeSemantics: true,
             child: LayoutBuilder(
               builder: (context, box) {
@@ -603,13 +635,18 @@ class _AnswerArea extends StatelessWidget {
                           children: [
                             for (var i = 0; i < n; i++) ...[
                               if (i > 0) const SizedBox(width: gap),
-                              _LetterBox(
-                                key: ValueKey('review-letter-$i'),
-                                size: size,
-                                letter: i < letters.length ? letters[i] : null,
-                                current: result == null && i == typed.length,
-                                wrong: _wrongAt(i),
-                                errorBorder: _wrongAt(i) ? fade : 0,
+                              // 풀이 화면처럼 칸을 눌러 지금 칸을 고른다 (중간 글자만 고칠 때).
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: result == null ? () => onTapLetter(i) : null,
+                                child: _LetterBox(
+                                  key: ValueKey('review-letter-$i'),
+                                  size: size,
+                                  letter: shown[i],
+                                  current: result == null && i == cursor,
+                                  wrong: _wrongAt(i),
+                                  errorBorder: _wrongAt(i) ? fade : 0,
+                                ),
                               ),
                             ],
                           ],
@@ -682,7 +719,8 @@ class _LetterBox extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: v3Box(
-        color: wrong ? V3Colors.apricot : (current ? V3Colors.butter : V3Colors.paper),
+        // 지금 칸이 우선: 틀린 글자 칸을 골라도 고르고 있는 게 보이게 (글자는 빨간 채로).
+        color: current ? V3Colors.butter : (wrong ? V3Colors.apricot : V3Colors.paper),
         radius: size * 0.25,
         borderWidth: 1.8,
         borderColor: letter == null && !current ? V3Colors.cocoaMuted.withValues(alpha: 0.5) : V3Colors.cocoa,

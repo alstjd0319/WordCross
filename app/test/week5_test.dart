@@ -300,6 +300,30 @@ void main() {
       expect(find.text('알았음 0개 · 몰랐음 1개'), findsOneWidget);
     });
 
+    testWidgets('풀이 화면처럼 칸을 눌러(또는 ←/→) 중간 글자만 바꿀 수 있다', (tester) async {
+      await openReview(tester, [ww('LEASE')]);
+      await typeWord(tester, 'LDWES');
+      await tapKey(tester, 'review-check');
+      expect(text(tester, 'review-answer-title'), '아니에요. 한 번 더 해 볼까요?');
+      // 가운데 칸을 눌러 그 글자만 바꾼다: 쓰면 다음 칸으로 넘어간다
+      await tapKey(tester, 'review-letter-1');
+      await typeWord(tester, 'EAS'); // LEASS, 지금 칸은 마지막
+      // 고치는 동안에도 남은 기회를 보여 준다
+      expect(text(tester, 'review-answer-title'), '아니에요. 한 번 더 해 볼까요?');
+      expect(text(tester, 'review-answer-sub'), startsWith('기회 1번 남음'));
+      // 실제 키보드 ←/→ 로도 칸을 옮긴다
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      // 지우기는 지금 칸 글자를 지우고 그 칸에 머문다 → 다시 쓴다
+      await tester.tap(find.byKey(LetterKeyboard.backspaceKey));
+      await typeWord(tester, 'E');
+      await tapKey(tester, 'review-check');
+      expect(text(tester, 'review-answer-title'), '정답이에요!');
+      // 결과 때는 칸을 눌러도 바뀌지 않는다
+      await tapKey(tester, 'review-letter-0');
+      expect(text(tester, 'review-answer-title'), '정답이에요!');
+    });
+
     testWidgets('틀리면 풀이 화면처럼 글자 칸이 흔들리고 틀린 글자에 빨간 테두리가 잠깐 생긴다', (tester) async {
       await openReview(tester, [ww('LEASE')]);
       await typeWord(tester, 'LEAVE');
