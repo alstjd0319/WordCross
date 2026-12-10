@@ -16,6 +16,7 @@ import 'package:wordcross/features/play/fake_attempt_repository.dart';
 import 'package:wordcross/features/play/fake_puzzle_repository.dart';
 import 'package:wordcross/features/play/play_providers.dart';
 import 'package:wordcross/features/play/widgets/letter_keyboard.dart';
+import 'package:wordcross/features/play/widgets/puzzle_grid.dart' show PuzzleGrid;
 import 'package:wordcross/features/review/fake_study_repository.dart';
 import 'package:wordcross/features/review/review_reminder.dart';
 import 'package:wordcross/features/review/study.dart';
@@ -283,7 +284,12 @@ void main() {
       expect(text(tester, 'review-answer-title'), '아니에요. 한 번 더 해 볼까요?');
       expect(text(tester, 'review-answer-sub'), startsWith('기회 1번 남음'));
       expect(find.byKey(const ValueKey('review-next')), findsNothing);
-      // 틀린 글자를 고쳐서 다시 확인한다
+      // 틀린 글자(4번째 V)만 빨갛다
+      Color letterColor(int i) => tester
+          .widget<Text>(find.descendant(of: find.byKey(ValueKey('review-letter-$i')), matching: find.byType(Text)))
+          .style!
+          .color!;
+      expect([for (var i = 0; i < 5; i++) letterColor(i) == PuzzleGrid.errorRed], [false, false, false, true, false]);
       await tester.tap(find.byKey(LetterKeyboard.backspaceKey));
       await tester.tap(find.byKey(LetterKeyboard.backspaceKey));
       await typeWord(tester, 'SH');
@@ -292,6 +298,23 @@ void main() {
       expect(text(tester, 'review-answer-sub'), '내가 쓴 답: LEAVE → LEASH · 내일 다시 나와요');
       await tapKey(tester, 'review-next');
       expect(find.text('알았음 0개 · 몰랐음 1개'), findsOneWidget);
+    });
+
+    testWidgets('틀리면 풀이 화면처럼 글자 칸이 흔들리고 틀린 글자에 빨간 테두리가 잠깐 생긴다', (tester) async {
+      await openReview(tester, [ww('LEASE')]);
+      await typeWord(tester, 'LEAVE');
+      final rest = tester.getRect(find.byKey(const ValueKey('review-letter-0')));
+      await tester.tap(find.byKey(const ValueKey('review-check')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 30));
+      expect(tester.getRect(find.byKey(const ValueKey('review-letter-0'))), isNot(rest)); // 흔들리는 중
+      final error = find.byWidgetPredicate((w) =>
+          w is Container && w.foregroundDecoration is BoxDecoration && (w.foregroundDecoration! as BoxDecoration).border != null);
+      expect(error, findsOneWidget); // 틀린 글자 한 칸에만
+      expect(find.descendant(of: find.byKey(const ValueKey('review-letter-3')), matching: error, matchRoot: true), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.byKey(const ValueKey('review-letter-0'))), rest); // 제자리로
+      expect(error, findsNothing); // 테두리는 사라지고 빨간 글자만 남는다
     });
 
     testWidgets('힌트: 예문 해설이 없으면 첫 글자를 알려 주고, 힌트를 쓰고 맞혀도 알았음', (tester) async {

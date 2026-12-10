@@ -89,7 +89,16 @@ class _ReviewSession extends ConsumerStatefulWidget {
   ConsumerState<_ReviewSession> createState() => _ReviewSessionState();
 }
 
-class _ReviewSessionState extends ConsumerState<_ReviewSession> {
+class _ReviewSessionState extends ConsumerState<_ReviewSession> with SingleTickerProviderStateMixin {
+  /// 확인해서 틀리면 글자 칸이 좌우로 흔들리고 틀린 글자에 빨간 테두리가 잠깐 생긴다 (풀이 화면과 같은 움직임).
+  late final AnimationController _shake = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+
+  @override
+  void dispose() {
+    _shake.dispose();
+    super.dispose();
+  }
+
   int _index = 0;
   bool _sending = false;
   int _known = 0, _unknown = 0, _mastered = 0;
@@ -138,6 +147,7 @@ class _ReviewSessionState extends ConsumerState<_ReviewSession> {
       _result = null;
       _pending = null;
     });
+    _shake.reset();
     if (_done) _refreshStudy();
   }
 
@@ -172,6 +182,7 @@ class _ReviewSessionState extends ConsumerState<_ReviewSession> {
         }
       }
     });
+    if (answer != _card.word) _shake.forward(from: 0);
   }
 
   void _dontKnow() {
@@ -299,6 +310,7 @@ class _ReviewSessionState extends ConsumerState<_ReviewSession> {
               hint: _hint,
               wrong: _wrong,
               result: result,
+              shake: _shake,
             ),
           ),
           const SizedBox(height: 10),
@@ -367,6 +379,7 @@ class _CardView extends StatelessWidget {
     required this.hint,
     required this.wrong,
     required this.result,
+    required this.shake,
   });
 
   final ReviewCard card;
@@ -375,6 +388,7 @@ class _CardView extends StatelessWidget {
   final bool hint;
   final bool wrong;
   final bool? result;
+  final Animation<double> shake;
 
   @override
   Widget build(BuildContext context) {
@@ -430,6 +444,7 @@ class _CardView extends StatelessWidget {
             wrong: wrong,
             result: result,
             showDefinition: frontDefinition == null,
+            shake: shake,
           ),
         ],
       ),
@@ -509,6 +524,7 @@ class _AnswerArea extends StatelessWidget {
     required this.wrong,
     required this.result,
     required this.showDefinition,
+    required this.shake,
   });
 
   final ReviewCard card;
@@ -517,8 +533,17 @@ class _AnswerArea extends StatelessWidget {
   final bool wrong;
   final bool? result;
   final bool showDefinition;
+  final Animation<double> shake;
 
   static const height = 150.0;
+
+  /// 방금 틀린 답에서 틀린 글자 (Figma 4-2c, 민성 제안서): 고치기 전까지 그 글자만 빨갛다.
+  /// 지우거나 다른 글자로 바꾸면 그 칸은 풀린다.
+  bool _wrongAt(int i) {
+    if (result != null || tries.isEmpty || i >= typed.length) return false;
+    final last = tries.last;
+    return i < last.length && typed[i] == last[i] && typed[i] != card.word[i];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -564,19 +589,33 @@ class _AnswerArea extends StatelessWidget {
                 final size = math.min(38.0, (box.maxWidth - gap * (n - 1)) / n).floorToDouble();
                 return SizedBox(
                   height: 38,
-                  child: Row(
-                    children: [
-                      for (var i = 0; i < n; i++) ...[
-                        if (i > 0) const SizedBox(width: gap),
-                        _LetterBox(
-                          key: ValueKey('review-letter-$i'),
-                          size: size,
-                          letter: i < letters.length ? letters[i] : null,
-                          current: result == null && !wrong && i == typed.length,
-                          wrong: result == null && wrong,
+                  // 풀이 화면과 같은 흔들림: 앞쪽 절반에 좌우로 흔들리고, 빨간 테두리는 끝으로 갈수록 옅어진다.
+                  child: AnimatedBuilder(
+                    animation: shake,
+                    builder: (context, _) {
+                      final t = shake.value;
+                      final moving = t > 0 && t < 1;
+                      final wiggle = moving && t < 0.5 ? math.sin(t * 2 * math.pi * 4) * (1 - t * 2) * size * 0.1 : 0.0;
+                      final fade = !moving ? 0.0 : (t < 0.6 ? 1.0 : (1 - t) / 0.4);
+                      return Transform.translate(
+                        offset: Offset(wiggle, 0),
+                        child: Row(
+                          children: [
+                            for (var i = 0; i < n; i++) ...[
+                              if (i > 0) const SizedBox(width: gap),
+                              _LetterBox(
+                                key: ValueKey('review-letter-$i'),
+                                size: size,
+                                letter: i < letters.length ? letters[i] : null,
+                                current: result == null && i == typed.length,
+                                wrong: _wrongAt(i),
+                                errorBorder: _wrongAt(i) ? fade : 0,
+                              ),
+                            ],
+                          ],
                         ),
-                      ],
-                    ],
+                      );
+                    },
                   ),
                 );
               },
@@ -619,12 +658,22 @@ class _OneLine extends StatelessWidget {
 }
 
 class _LetterBox extends StatelessWidget {
-  const _LetterBox({super.key, required this.size, this.letter, this.current = false, this.wrong = false});
+  const _LetterBox({
+    super.key,
+    required this.size,
+    this.letter,
+    this.current = false,
+    this.wrong = false,
+    this.errorBorder = 0,
+  });
 
   final double size;
   final String? letter;
   final bool current;
   final bool wrong;
+
+  /// 틀렸을 때 잠깐 얹는 빨간 테두리의 진하기 (0 이면 없음).
+  final double errorBorder;
 
   @override
   Widget build(BuildContext context) {
@@ -639,6 +688,12 @@ class _LetterBox extends StatelessWidget {
         borderColor: letter == null && !current ? V3Colors.cocoaMuted.withValues(alpha: 0.5) : V3Colors.cocoa,
         shadow: false,
       ),
+      foregroundDecoration: errorBorder > 0
+          ? BoxDecoration(
+              borderRadius: BorderRadius.circular(size * 0.25),
+              border: Border.all(color: PuzzleGrid.errorRed.withValues(alpha: errorBorder), width: 2.5),
+            )
+          : null,
       child: Text(letter ?? '', style: V3Text.word(size * 0.5, color: wrong ? PuzzleGrid.errorRed : V3Colors.cocoa)),
     );
   }
