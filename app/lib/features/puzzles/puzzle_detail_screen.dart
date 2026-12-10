@@ -26,7 +26,8 @@ class PuzzleDetailScreen extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final puzzle = ref.watch(puzzleProvider(puzzleId));
     // 내 풀이 상태를 못 받았으면 "시작하기"로 둔다.
-    final status = ref.watch(puzzleProgressProvider).value?[puzzleId]?.status ?? PuzzleStatus.notStarted;
+    final progress = ref.watch(puzzleProgressProvider).value?[puzzleId] ?? PuzzleProgress.none;
+    final now = ref.watch(serverNowProvider)();
     ref.listen(puzzleProvider(puzzleId), (_, next) {
       if (next.error case PuzzleFailure(loginExpired: true)) expireLogin(context, ref);
     });
@@ -44,7 +45,7 @@ class PuzzleDetailScreen extends ConsumerWidget {
       body: SafeArea(
         top: false,
         child: switch (puzzle) {
-          AsyncData(:final value) => _Detail(puzzle: value, status: status),
+          AsyncData(:final value) => _Detail(puzzle: value, status: progress.status, expiry: expiryNotice(progress, now)),
           AsyncError(:final error) => LoadErrorView(
               message: error is PuzzleFailure ? error.message : '퍼즐을 불러오지 못했어요.',
               onRetry: () => ref.invalidate(puzzleProvider(puzzleId)),
@@ -56,11 +57,24 @@ class PuzzleDetailScreen extends ConsumerWidget {
   }
 }
 
+/// 시작 버튼 위의 만료 안내 (교수님 12/08 피드백: 방치하면 초기화된다는 것을 미리 알리기).
+/// 푸는 중이면 남은 시간을 서버 시각 기준으로 알려 준다. 남은 시간은 내림해서 실제보다 길게 말하지 않는다.
+String expiryNotice(PuzzleProgress progress, DateTime now) {
+  final startedAt = progress.startedAt;
+  final left = startedAt == null ? Duration.zero : startedAt.add(attemptLifetime).difference(now);
+  if (left < const Duration(minutes: 1)) {
+    return '시작하고 ${attemptLifetime.inHours}시간이 지나면 처음부터 다시 풀어요';
+  }
+  final label = left.inHours > 0 ? '${left.inHours}시간' : '${left.inMinutes}분';
+  return '$label 안에 끝내지 않으면 처음부터 다시 풀어요';
+}
+
 class _Detail extends StatelessWidget {
-  const _Detail({required this.puzzle, required this.status});
+  const _Detail({required this.puzzle, required this.status, required this.expiry});
 
   final PuzzleData puzzle;
   final PuzzleStatus status;
+  final String expiry;
 
   @override
   Widget build(BuildContext context) {
@@ -129,7 +143,16 @@ class _Detail extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
+          child: Text(
+            expiry,
+            key: const ValueKey('detail-expiry'),
+            textAlign: TextAlign.center,
+            style: text.bodySmall!.copyWith(color: context.wcColors.textMuted),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
           child: PrimaryButton(
             key: const ValueKey('detail-start'),
             onPressed: () => context.push(Routes.playPath(puzzle.id)),

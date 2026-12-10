@@ -84,13 +84,15 @@ Future<void> _confirmLeave(BuildContext context, PlaySession session) async {
     _close(context);
     return;
   }
+  // 시간이 지나면 처음부터 다시라는 것을 나가기 전에 알린다 (교수님 12/08 피드백).
+  final saved = '맞힌 단어와 받은 힌트는 저장돼요.\n시작하고 ${attemptLifetime.inHours}시간 안에 이어 풀 수 있어요.';
   final leave = await showV3Dialog<bool>(
     context,
     title: '그만 풀까요?',
     // 서버에는 맞힌 단어·받은 글자 힌트·정답 공개·확인 횟수가 남고, 확인하지 않은 글자만 사라진다.
     message: typed > 0
-        ? '맞힌 단어와 받은 힌트는 저장돼서 다음에 이어 풀 수 있어요.\n확인하지 않고 입력하던 글자는 사라져요.'
-        : '맞힌 단어와 받은 힌트는 저장돼서 다음에 이어 풀 수 있어요.',
+        ? '$saved\n확인하지 않은 글자는 사라져요.'
+        : saved,
     cancelLabel: '계속 풀기',
     confirmLabel: '나가기',
     confirmValue: true,
