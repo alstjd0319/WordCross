@@ -58,7 +58,7 @@ class _WrongNotesScreenState extends ConsumerState<WrongNotesScreen> {
         child: switch (words) {
           AsyncData(:final value) => _buildBody(value),
           AsyncError(:final error) => LoadErrorView(
-              message: error is PuzzleFailure ? error.message : '오답 노트를 불러오지 못했어요.',
+              message: error is PuzzleFailure ? error.message : '오답 노트를 불러오지 못했어요',
               onRetry: () => ref.invalidate(wrongWordsProvider),
             ),
           _ => const Center(child: CircularProgressIndicator(color: V3Colors.peach)),
@@ -98,11 +98,11 @@ class _WrongNotesScreenState extends ConsumerState<WrongNotesScreen> {
           ),
           const SizedBox(height: 14),
           if (all.isEmpty)
-            const _Empty(title: '아직 틀린 단어가 없어요', message: '퍼즐에서 틀리거나 정답을 공개한 단어가\n여기에 모여요.')
+            const _Empty(title: '아직 틀린 단어가 없어요', message: '퍼즐에서 틀리거나 정답을 공개한 단어가\n여기에 모여요')
           else if (shown.isEmpty)
             _Empty(
               title: _filter == WrongFilter.mastered ? '아직 숙달한 단어가 없어요' : '복습할 단어가 없어요',
-              message: _filter == WrongFilter.mastered ? '복습 카드에서 두 번 알면 숙달이 돼요.' : '모두 숙달했어요!',
+              message: _filter == WrongFilter.mastered ? '복습 카드에서 두 번 맞히면 숙달이 돼요' : '모두 숙달했어요!',
             )
           else
             Container(
@@ -133,8 +133,8 @@ class _WrongNotesScreenState extends ConsumerState<WrongNotesScreen> {
   Future<void> _delete(WrongWord w) async {
     final ok = await showV3Dialog<bool>(
       context,
-      title: '${w.word}를 뺄까요?',
-      message: '오답 노트와 복습 일정에서 빠져요.\n다시 틀리면 새로 들어와요.',
+      title: '${w.word} 단어를 뺄까요?',
+      message: '오답 노트와 복습 일정에서 빠져요\n다시 틀리면 새로 들어와요',
       cancelLabel: '그대로 두기',
       confirmLabel: '빼기',
       confirmValue: true,
@@ -147,13 +147,13 @@ class _WrongNotesScreenState extends ConsumerState<WrongNotesScreen> {
       await _refresh();
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('${w.word}를 오답 노트에서 뺐어요.')));
+        ..showSnackBar(SnackBar(content: Text('${w.word} 단어를 오답 노트에서 뺐어요')));
     } on PuzzleFailure catch (e) {
       if (!mounted) return;
       if (e.loginExpired) return expireLogin(context, ref);
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('빼지 못했어요. ${e.message}')));
+        ..showSnackBar(SnackBar(content: Text('빼지 못했어요\n${e.message}')));
     }
   }
 
@@ -164,7 +164,7 @@ class _WrongNotesScreenState extends ConsumerState<WrongNotesScreen> {
     }
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('오늘 복습할 단어가 없어요.'), behavior: SnackBarBehavior.floating));
+      ..showSnackBar(const SnackBar(content: Text('오늘 복습할 단어가 없어요'), behavior: SnackBarBehavior.floating));
   }
 }
 
@@ -313,7 +313,7 @@ class _WordRow extends StatelessWidget {
               if (w.definitionEn != null) _Detail(label: '영어 정의', text: w.definitionEn!),
               if (w.example != null) _Detail(label: '예문', text: w.example!, highlight: w.word),
               if (w.example != null && w.exampleKo != null) _Detail(label: '예문 해석', text: w.exampleKo!),
-              if (w.definitionEn == null && w.example == null) const _Detail(label: '설명', text: '아직 영어 정의와 예문이 없어요.'),
+              if (w.definitionEn == null && w.example == null) const _Detail(label: '설명', text: '아직 영어 정의와 예문이 없어요'),
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(

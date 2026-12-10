@@ -113,7 +113,7 @@ void main() {
     testWidgets('인사, 오늘의 퍼즐, 난이도별 시작, 복습 줄을 보여 준다', (tester) async {
       await openHome(tester);
       expect(find.text('안녕하세요, 태웅님'), findsOneWidget);
-      expect(find.text('오늘도 한 판 풀어 볼까요?'), findsOneWidget);
+      expect(find.text('오늘도 한 판 풀어요'), findsOneWidget);
       final today = pickTodayPuzzle(await FakePuzzleRepository().listPuzzles(), DateTime.now())!;
       expect(find.descendant(of: find.byKey(const ValueKey('home-today')), matching: find.text(today.title)), findsOneWidget);
       expect(find.text('시작하기'), findsOneWidget);
@@ -228,7 +228,7 @@ void main() {
       await tester.tap(row);
       await tester.pumpAndSettle();
       expect(find.byType(ResultScreen), findsNothing);
-      expect(find.textContaining('결과를 불러오지 못했어요.'), findsOneWidget);
+      expect(find.textContaining('결과를 불러오지 못했어요'), findsOneWidget);
     });
 
     testWidgets('복습 줄은 오답 노트로 간다', (tester) async {

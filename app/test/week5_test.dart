@@ -243,7 +243,7 @@ void main() {
       expect(find.descendant(of: gauge, matching: find.text('0 / 2 장')), findsOneWidget);
       // 빈칸 예문, 정답은 아직 없다
       expect(find.text('We use the _____ here.'), findsOneWidget);
-      expect(text(tester, 'review-answer-title'), '뜻에 맞는 단어를 입력해요');
+      expect(text(tester, 'review-answer-title'), '뜻에 맞는 단어를 입력해 주세요');
       expect(find.byKey(const ValueKey('review-next')), findsNothing);
 
       // 다 채우기 전에는 확인을 누를 수 없다
@@ -264,9 +264,9 @@ void main() {
 
       expect(find.text('복습 2 / 2'), findsOneWidget);
       expect(find.descendant(of: gauge, matching: find.text('1 / 2 장')), findsOneWidget);
-      expect(text(tester, 'review-answer-title'), '뜻에 맞는 단어를 입력해요'); // 앞 카드의 입력이 남지 않는다
+      expect(text(tester, 'review-answer-title'), '뜻에 맞는 단어를 입력해 주세요'); // 앞 카드의 입력이 남지 않는다
       await tapKey(tester, 'review-dont-know');
-      expect(text(tester, 'review-answer-title'), '정답은 AGENDA예요');
+      expect(text(tester, 'review-answer-title'), '정답: AGENDA');
       expect(text(tester, 'review-answer-sub'), '몰랐음 · 내일 다시 나와요');
       expect(text(tester, 'review-next'), '결과 보기'); // 마지막 카드
       await tapKey(tester, 'review-next');
@@ -281,7 +281,7 @@ void main() {
       await openReview(tester, [ww('LEASE')]);
       await typeWord(tester, 'LEAVE');
       await tapKey(tester, 'review-check');
-      expect(text(tester, 'review-answer-title'), '아니에요. 한 번 더 해 볼까요?');
+      expect(text(tester, 'review-answer-title'), '틀렸어요, 한 번 더 입력해 주세요');
       expect(text(tester, 'review-answer-sub'), startsWith('기회 1번 남음'));
       expect(find.byKey(const ValueKey('review-next')), findsNothing);
       // 틀린 글자(4번째 V)만 빨갛다
@@ -304,7 +304,7 @@ void main() {
       await tester.tap(find.byKey(LetterKeyboard.backspaceKey));
       await typeWord(tester, 'SH');
       await tapKey(tester, 'review-check');
-      expect(text(tester, 'review-answer-title'), '정답은 LEASE예요');
+      expect(text(tester, 'review-answer-title'), '정답: LEASE');
       expect(text(tester, 'review-answer-sub'), '내가 쓴 답: LEAVE → LEASH · 내일 다시 나와요');
       await tapKey(tester, 'review-next');
       expect(find.text('알았음 0개 · 몰랐음 1개'), findsOneWidget);
@@ -314,12 +314,12 @@ void main() {
       await openReview(tester, [ww('LEASE')]);
       await typeWord(tester, 'LDWES');
       await tapKey(tester, 'review-check');
-      expect(text(tester, 'review-answer-title'), '아니에요. 한 번 더 해 볼까요?');
+      expect(text(tester, 'review-answer-title'), '틀렸어요, 한 번 더 입력해 주세요');
       // 가운데 칸을 눌러 그 글자만 바꾼다: 쓰면 다음 칸으로 넘어간다
       await tapKey(tester, 'review-letter-1');
       await typeWord(tester, 'EAS'); // LEASS, 지금 칸은 마지막
       // 고치는 동안에도 남은 기회를 보여 준다
-      expect(text(tester, 'review-answer-title'), '아니에요. 한 번 더 해 볼까요?');
+      expect(text(tester, 'review-answer-title'), '틀렸어요, 한 번 더 입력해 주세요');
       expect(text(tester, 'review-answer-sub'), startsWith('기회 1번 남음'));
       // 실제 키보드 ←/→ 로도 칸을 옮긴다
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
@@ -409,7 +409,7 @@ void main() {
       await press(LogicalKeyboardKey.keyQ);
       await press(LogicalKeyboardKey.enter);
       expect(find.text('복습 2 / 2'), findsOneWidget);
-      expect(text(tester, 'review-answer-title'), '뜻에 맞는 단어를 입력해요');
+      expect(text(tester, 'review-answer-title'), '뜻에 맞는 단어를 입력해 주세요');
     });
 
     testWidgets('작은 화면(320×568)·긴 단어·긴 뜻에서도 넘치지 않는다', (tester) async {
@@ -423,7 +423,7 @@ void main() {
       await tester.tap(find.byKey(LetterKeyboard.backspaceKey));
       await typeWord(tester, 'X');
       await tapKey(tester, 'review-check');
-      expect(text(tester, 'review-answer-title'), '정답은 ACCOMMODATION예요');
+      expect(text(tester, 'review-answer-title'), '정답: ACCOMMODATION');
       expect(tester.takeException(), isNull);
     });
   });

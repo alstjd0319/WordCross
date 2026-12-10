@@ -129,7 +129,7 @@ void main() {
       await openPlay(tester, attempts: attempts);
       await tapSubmit(tester);
       expect(find.text('오답 노트에 추가된 단어가 없어요'), findsOneWidget);
-      expect(find.text('한 번도 틀리지 않았어요.\n완벽해요!'), findsOneWidget);
+      expect(find.text('한 번도 틀리지 않았어요'), findsOneWidget);
       expect(tester.widget<Text>(find.byKey(const ValueKey('result-accuracy'))).data, '100%');
     });
 

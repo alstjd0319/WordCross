@@ -102,7 +102,7 @@ class LocalReminderScheduler implements ReminderScheduler {
           android: AndroidNotificationDetails(
             'review_reminder',
             '복습 알림',
-            channelDescription: '복습할 단어가 있으면 하루 한 번 정한 시간에 알려 줘요.',
+            channelDescription: '복습할 단어가 있으면 정한 시간에 하루 한 번 알려 드려요',
             icon: 'ic_stat_wordcross',
             color: Color(0xFFF49D5E), // 알림 아이콘·앱 이름 강조색: v3 피치
           ),

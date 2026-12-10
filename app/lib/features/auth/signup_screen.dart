@@ -52,7 +52,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       if (!mounted) return;
       if (result == SignUpResult.needsEmailConfirmation) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('인증 메일을 보냈어요. 메일의 링크를 누른 뒤 로그인해 주세요.')),
+          const SnackBar(content: Text('인증 메일을 보냈어요\n메일의 링크를 누른 뒤 로그인해 주세요')),
         );
         context.go(Routes.login);
       }
@@ -83,7 +83,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
               children: [
                 Text('이메일로 가입하기', style: text.titleLarge),
                 const SizedBox(height: 4),
-                Text('학습 기록과 오답 노트가 계정에 저장돼요.', style: text.bodyLarge!.copyWith(color: context.wcColors.textMuted)),
+                Text('학습 기록과 오답 노트가 계정에 저장돼요', style: text.bodyLarge!.copyWith(color: context.wcColors.textMuted)),
                 const SizedBox(height: 24),
                 LabeledField(
                   label: '닉네임',

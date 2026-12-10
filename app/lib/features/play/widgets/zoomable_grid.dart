@@ -311,7 +311,7 @@ class ZoomableGridState extends State<ZoomableGrid> with TickerProviderStateMixi
               Expanded(
                 child: _Caption(
                   notice: widget.notice,
-                  usage: isZoomed ? '끌어서 이동\n단어를 누르면 그 단어로' : '두 손가락으로 확대\n한 번 더 누르면 방향 전환',
+                  usage: isZoomed ? '끌어서 이동\n단어를 눌러 선택' : '두 손가락으로 확대\n한 번 더 누르면 방향 전환',
                 ),
               ),
               if (widget.notice?.canRetry ?? false)

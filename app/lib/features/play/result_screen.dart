@@ -48,7 +48,7 @@ class ResultLoader extends ConsumerWidget {
           backgroundColor: V3Colors.cream,
           body: SafeArea(
             child: LoadErrorView(
-              message: error is PuzzleFailure ? error.message : '결과를 불러오지 못했어요.',
+              message: error is PuzzleFailure ? error.message : '결과를 불러오지 못했어요',
               onRetry: () => ref.invalidate(pastResultProvider(attemptId)),
             ),
           ),
@@ -139,7 +139,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
               _Stats(result: r),
               const SizedBox(height: 6),
               Text(
-                '소요 시간은 중간에 멈춘 시간을 포함해요.',
+                '소요 시간에는 멈춘 시간도 들어가요',
                 textAlign: TextAlign.center,
                 style: V3Text.caption.copyWith(fontSize: 12),
               ),
@@ -409,7 +409,7 @@ class _Perfect extends StatelessWidget {
         children: [
           const CatImage('sit_star', height: 52),
           const SizedBox(width: 14),
-          Expanded(child: Text('한 번도 틀리지 않았어요.\n완벽해요!', style: V3Text.body)),
+          Expanded(child: Text('한 번도 틀리지 않았어요', style: V3Text.body)),
         ],
       ),
     );

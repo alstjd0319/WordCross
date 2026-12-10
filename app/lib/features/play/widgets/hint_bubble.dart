@@ -56,7 +56,7 @@ class HintBubble extends StatelessWidget {
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
     );
-    final hint = (kind == null ? null : clue.hint(kind)) ?? '이 단어는 아직 힌트가 없어요.';
+    final hint = (kind == null ? null : clue.hint(kind)) ?? '이 단어는 아직 힌트가 없어요';
     final toggle = next == null ? null : _ToggleButton(next: next, onTap: onCycleHint);
 
     return _BubbleBox(

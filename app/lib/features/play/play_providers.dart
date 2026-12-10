@@ -313,7 +313,7 @@ class PlayController extends Notifier<PlaySession> {
     }
     if (r.revealed) return const PlayNotice('정답을 공개한 단어예요');
     if (r.triesLeft <= 0) return PlayNotice(AttemptError.noTriesLeft.message, tone: NoticeTone.error);
-    if (!r.counted) return const PlayNotice('방금 낸 답이에요\n횟수는 그대로예요', tone: NoticeTone.error);
+    if (!r.counted) return const PlayNotice('방금 확인한 답이에요\n횟수는 줄지 않아요', tone: NoticeTone.error);
     return PlayNotice('틀렸어요\n확인 ${r.triesLeft}번 남음', tone: NoticeTone.error);
   }
 
@@ -371,7 +371,7 @@ class PlayController extends Notifier<PlaySession> {
         checking: false,
         // 정답 공개 응답은 철자만 받으므로 점수는 격자 상태로 계산한다 (공개한 단어는 0점이라 총점은 그대로).
         live: () => null,
-        notice: () => PlayNotice('정답은 ${word.toUpperCase()}\n0점 · 오답 노트에 추가'),
+        notice: () => PlayNotice('정답: ${word.toUpperCase()}\n0점 · 오답 노트에 추가'),
       );
     } on AttemptFailure catch (e) {
       if (!ref.mounted || state.attemptId != attemptId) return;

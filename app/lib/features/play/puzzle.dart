@@ -103,7 +103,7 @@ class PuzzleData {
       for (final cell in c.cells) {
         final (r, col) = cell;
         if (r < 0 || r >= rows || col < 0 || col >= cols || this.blocks.contains(cell)) {
-          throw FormatException('${c.no}${c.dir.label} 단어가 격자 밖이나 검은 칸에 걸려 있어요.');
+          throw FormatException('${c.no}${c.dir.label} 단어가 격자 밖이나 검은 칸에 걸려 있어요');
         }
         (c.dir == Direction.across ? _across : _down)[cell] = c;
       }

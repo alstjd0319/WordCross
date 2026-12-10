@@ -223,7 +223,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(cellText(0, 5, 'H'), findsOneWidget);
       expect(cellColor(tester, 0, 3), V3Colors.mint);
-      expect(notice(tester), '정답은 BRANCH\n0점 · 오답 노트에 추가');
+      expect(notice(tester), '정답: BRANCH\n0점 · 오답 노트에 추가');
       expect(find.text('1 / 24 단어'), findsOneWidget);
       expect(hintBadge(tester), '0'); // 공개한 단어에는 쓸 수 있는 힌트가 없다
     });
@@ -246,7 +246,7 @@ void main() {
         ..loseResponse = true;
       await openPlay(tester, attempts: attempts);
       await tapHint(tester);
-      expect(notice(tester), '연결을 확인해 주세요.');
+      expect(notice(tester), '인터넷 연결을 확인해 주세요');
       await tester.tap(find.text('다시 시도'));
       await tester.pumpAndSettle();
       expect(attempts.requestIds.toSet().length, 1);
@@ -257,7 +257,7 @@ void main() {
       final local = FlakyAttempts(FakeAttemptRepository(FakePuzzleRepository(puzzles: testPuzzles), isCorrect: testIsCorrect));
       await openPlay(tester, attempts: local);
       await tapHint(tester);
-      expect(notice(tester), '로컬 모드에서는 쓸 수 없어요.');
+      expect(notice(tester), '로컬 모드에서는 쓸 수 없어요');
     });
   });
 }

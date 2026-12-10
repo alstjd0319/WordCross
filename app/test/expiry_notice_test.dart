@@ -66,7 +66,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.textContaining('시작하고 24시간 안에 이어 풀 수 있어요.'), findsOneWidget);
+    expect(find.textContaining('시작하고 24시간 안에 이어 풀 수 있어요'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.text('나가기'));

@@ -46,7 +46,7 @@ class ReviewScreen extends ConsumerWidget {
           AsyncData(:final value) when value.cards.isEmpty => _Empty(deck: value),
           AsyncData(:final value) => _ReviewSession(deck: value),
           AsyncError(:final error) => LoadErrorView(
-              message: error is PuzzleFailure ? error.message : '복습 카드를 불러오지 못했어요.',
+              message: error is PuzzleFailure ? error.message : '복습 카드를 불러오지 못했어요',
               onRetry: () => ref.invalidate(reviewDeckProvider),
             ),
           _ => const Center(child: CircularProgressIndicator(color: V3Colors.peach)),
@@ -74,7 +74,7 @@ class _Empty extends StatelessWidget {
   Widget build(BuildContext context) {
     return _Finished(
       title: '오늘 복습할 단어가 없어요',
-      lines: ['퍼즐에서 틀린 단어는 다음 날 복습 카드로 나와요.'],
+      lines: ['퍼즐에서 틀린 단어는 다음 날 복습 카드로 나와요'],
       onClose: () => _close(context),
     );
   }
@@ -290,7 +290,7 @@ class _ReviewSessionState extends ConsumerState<_ReviewSession> with SingleTicke
         lines: [
           '알았음 $_known개 · 몰랐음 $_unknown개',
           if (_mastered > 0) '숙달한 단어 $_mastered개',
-          if (widget.deck.dueCount > _cards.length) '남은 복습 카드는 다시 "복습 시작"으로 이어서 볼 수 있어요.',
+          if (widget.deck.dueCount > _cards.length) '남은 카드는 "복습 시작"을 다시 누르면 나와요',
         ],
         onClose: () => _close(context),
       );
@@ -444,7 +444,7 @@ class _CardView extends StatelessWidget {
                   const SizedBox(height: 10),
                   Text(meaning != null ? '한국어 뜻' : '영어 정의', style: V3Text.caption),
                   const SizedBox(height: 2),
-                  Text(meaning ?? frontDefinition ?? '뜻이 아직 없어요.', style: V3Text.title.copyWith(fontSize: 20)),
+                  Text(meaning ?? frontDefinition ?? '뜻이 아직 없어요', style: V3Text.title.copyWith(fontSize: 20)),
                   if (example != null) ...[
                     const SizedBox(height: 12),
                     Text('예문', style: V3Text.caption),
@@ -582,15 +582,15 @@ class _AnswerArea extends StatelessWidget {
   Widget build(BuildContext context) {
     final n = card.word.length;
     final (Color color, String title, String sub) = switch (result) {
-      true => (V3Colors.mint, '정답이에요!', card.box >= 2 ? '알았음 · 숙달한 단어가 돼요' : '알았음 · 3일 뒤에 다시 나와요'),
+      true => (V3Colors.mint, '정답이에요!', card.box >= 2 ? '알았음 · 숙달 완료' : '알았음 · 3일 뒤에 다시 나와요'),
       false => (
           _wrongColor,
-          '정답은 ${card.word}예요',
+          '정답: ${card.word}',
           tries.isEmpty ? '몰랐음 · 내일 다시 나와요' : '내가 쓴 답: ${tries.join(' → ')} · 내일 다시 나와요',
         ),
       // 한 번 틀린 뒤에는 글자를 고치는 동안에도 남은 기회를 보여 준다 (제목은 방금 틀렸을 때만 빨갛다).
-      null when tries.isNotEmpty => (V3Colors.cream, '아니에요. 한 번 더 해 볼까요?', '기회 ${_maxTries - tries.length}번 남음 · 틀린 글자를 고쳐서 다시 확인해요'),
-      null => (V3Colors.cream, '뜻에 맞는 단어를 입력해요', '$n글자 · 확인은 $_maxTries번까지 할 수 있어요'),
+      null when tries.isNotEmpty => (V3Colors.cream, '틀렸어요, 한 번 더 입력해 주세요', '기회 ${_maxTries - tries.length}번 남음 · 틀린 글자를 고쳐 주세요'),
+      null => (V3Colors.cream, '뜻에 맞는 단어를 입력해 주세요', '$n글자 · 확인 $_maxTries번까지'),
     };
     final definition = result != null && showDefinition ? card.definitionEn : null;
     final shown = result != null ? card.word.split('') : letters;

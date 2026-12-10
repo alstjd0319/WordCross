@@ -238,7 +238,7 @@ void main() {
     final router = await pumpLoggedIn(tester);
     router.go(Routes.playPath('nope-999'));
     await tester.pumpAndSettle();
-    expect(find.text('퍼즐을 찾을 수 없어요.'), findsOneWidget);
+    expect(find.text('퍼즐을 찾을 수 없어요'), findsOneWidget);
     expect(find.text('다시 시도'), findsOneWidget);
   });
 

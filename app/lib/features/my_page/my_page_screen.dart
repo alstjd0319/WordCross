@@ -46,7 +46,7 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
     final ok = await showV3Dialog<bool>(
       context,
       title: '계정을 삭제할까요?',
-      message: '풀이 기록과 오답 노트가 모두 지워지고\n되돌릴 수 없어요.',
+      message: '풀이 기록과 오답 노트가 모두 지워지고\n되돌릴 수 없어요',
       cancelLabel: '취소',
       confirmLabel: '삭제',
       confirmValue: true,
@@ -60,7 +60,7 @@ class _MyPageScreenState extends ConsumerState<MyPageScreen> {
       await ref.read(authRepositoryProvider).deleteAccount();
       unawaited(lastEmail.clear()); // 지운 계정의 이메일은 로그인 화면에 남기지 않는다 (기다리지 않음)
       // 세션이 지워지면 라우터가 로그인 화면으로 보낸다.
-      messenger.showSnackBar(const SnackBar(content: Text('계정을 삭제했어요.')));
+      messenger.showSnackBar(const SnackBar(content: Text('계정을 삭제했어요')));
     } on AuthFailure catch (e) {
       if (!mounted) return;
       if (e.loginExpired) {
@@ -201,7 +201,7 @@ class _NotifyCard extends ConsumerWidget {
       if (e.error == AttemptError.notAuthenticated) return expireLogin(context, ref);
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('알림 설정을 저장하지 못했어요. ${e.message}')));
+        ..showSnackBar(SnackBar(content: Text('알림 설정을 저장하지 못했어요\n${e.message}')));
     }
   }
 
@@ -277,7 +277,7 @@ class _NotifyCard extends ConsumerWidget {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          '기기 알림이 꺼져 있어 알림이 오지 않아요. 눌러서 허용하기',
+                          '기기 알림이 꺼져 있어요\n눌러서 허용하기',
                           style: V3Text.caption.copyWith(color: AppColors.error),
                         ),
                       ),

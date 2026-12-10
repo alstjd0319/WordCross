@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'auth_providers.dart';
 
-const loginExpiredMessage = '로그인이 풀렸어요. 다시 로그인해 주세요.';
+const loginExpiredMessage = '로그인이 풀렸어요\n다시 로그인해 주세요';
 
 /// 로그인이 풀렸다고 알리고 기기의 세션을 지운다. 세션이 지워지면 라우터가 로그인 화면으로 보낸다.
 Future<void> expireLogin(BuildContext context, WidgetRef ref) async {

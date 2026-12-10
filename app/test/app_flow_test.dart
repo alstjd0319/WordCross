@@ -54,7 +54,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, '가입하기'));
     await tester.pumpAndSettle();
 
-    expect(find.text('오늘도 한 판 풀어 볼까요?'), findsOneWidget);
+    expect(find.text('오늘도 한 판 풀어요'), findsOneWidget);
     expect(find.text('안녕하세요, 민성님'), findsOneWidget);
     expect(find.byType(MainNavBar), findsOneWidget);
 
@@ -86,10 +86,10 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, '가입하기'));
     await tester.pumpAndSettle();
 
-    expect(find.text('이메일 형식이 맞지 않아요.'), findsOneWidget);
-    expect(find.text('닉네임을 입력해 주세요.'), findsOneWidget);
-    expect(find.text('비밀번호는 8자 이상이어야 해요.'), findsOneWidget);
-    expect(find.text('비밀번호가 서로 달라요.'), findsOneWidget);
+    expect(find.text('이메일 형식이 맞지 않아요'), findsOneWidget);
+    expect(find.text('닉네임을 입력해 주세요'), findsOneWidget);
+    expect(find.text('비밀번호는 8자 이상이어야 해요'), findsOneWidget);
+    expect(find.text('비밀번호가 서로 달라요'), findsOneWidget);
     expect(find.text('이메일로 가입하기'), findsOneWidget);
   });
 
@@ -118,7 +118,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, '로그인'));
     await tester.pumpAndSettle();
 
-    expect(find.text('이메일 또는 비밀번호가 맞지 않아요.'), findsOneWidget);
+    expect(find.text('이메일 또는 비밀번호가 맞지 않아요'), findsOneWidget);
     expect(find.byType(MainNavBar), findsNothing);
   });
 

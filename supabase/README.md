@@ -256,7 +256,7 @@ supabase db push              # migrations/ 를 실제 프로젝트에 반영
 | `not_authenticated` | 로그인 안 함 | 로그인 화면으로 |
 | `puzzle_not_found` | 없는·비공개 퍼즐로 시작 | "퍼즐을 찾을 수 없어요." |
 | `attempt_not_found` | 없는 기록이거나 남의 기록 | 퍼즐을 다시 열기 |
-| `attempt_closed` | 제출했거나 24시간이 지나 포기 처리됨 | "이 풀이는 끝났어요." 후 다시 시작 |
+| `attempt_closed` | 제출했거나 24시간이 지나 포기 처리됨 | "이미 끝난 퍼즐이에요" 후 다시 시작 |
 | `clue_not_in_puzzle` | 다른 퍼즐의 단어 | (앱 버그) |
 | `invalid_guess` | 빈칸, 글자 수 다름, 알파벳 아님 (시도 안 셈) | 확인 버튼을 막아 두면 안 생김 |
 | `no_tries_left` | 5번 다 틀림 (확인·글자 힌트) | "정답 공개만 할 수 있어요." |

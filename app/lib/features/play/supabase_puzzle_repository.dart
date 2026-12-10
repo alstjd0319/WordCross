@@ -22,12 +22,12 @@ class SupabasePuzzleRepository implements PuzzleRepository {
       // published 는 RLS 정책이 걸러 주지만, 뜻을 분명히 하려고 조건도 같이 건다.
       rows = await _client.from('puzzles').select('id, level, rows, cols, word_count').eq('published', true);
     } catch (e) {
-      throw failureOf(e, '퍼즐 목록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.');
+      throw failureOf(e, '퍼즐 목록을 불러오지 못했어요\n인터넷 연결을 확인해 주세요');
     }
     try {
       return rows.map(PuzzleSummary.fromJson).toList()..sort(PuzzleSummary.compare);
     } catch (_) {
-      throw const PuzzleFailure('퍼즐 목록 데이터가 올바르지 않아요.');
+      throw const PuzzleFailure('퍼즐 목록을 불러오지 못했어요');
     }
   }
 
@@ -37,14 +37,14 @@ class SupabasePuzzleRepository implements PuzzleRepository {
     try {
       res = await _client.rpc('get_puzzle', params: {'p_puzzle_id': puzzleId});
     } catch (e) {
-      throw failureOf(e, '퍼즐을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.');
+      throw failureOf(e, '퍼즐을 불러오지 못했어요\n인터넷 연결을 확인해 주세요');
     }
     // 없는 퍼즐, 공개 안 된 퍼즐, 로그인 안 한 경우 RPC가 null을 돌려준다.
-    if (res is! Map) throw const PuzzleFailure('퍼즐을 찾을 수 없어요.');
+    if (res is! Map) throw const PuzzleFailure('퍼즐을 찾을 수 없어요');
     try {
       return PuzzleData.fromJson(res.cast<String, dynamic>());
     } catch (_) {
-      throw const PuzzleFailure('퍼즐 데이터가 올바르지 않아요.');
+      throw const PuzzleFailure('퍼즐을 불러오지 못했어요');
     }
   }
 }

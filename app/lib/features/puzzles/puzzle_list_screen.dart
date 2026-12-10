@@ -66,7 +66,7 @@ class _PuzzleListScreenState extends ConsumerState<PuzzleListScreen> {
               child: switch (list) {
                 AsyncData(:final value) => _buildList(value),
                 AsyncError(:final error) => LoadErrorView(
-                    message: error is PuzzleFailure ? error.message : '퍼즐 목록을 불러오지 못했어요.',
+                    message: error is PuzzleFailure ? error.message : '퍼즐 목록을 불러오지 못했어요',
                     onRetry: () => ref.invalidate(puzzleListProvider),
                   ),
                 _ => const Center(child: CircularProgressIndicator()),
@@ -96,7 +96,7 @@ class _PuzzleListScreenState extends ConsumerState<PuzzleListScreen> {
                     child: ComingSoon(
                       cat: 'curl_cream',
                       title: _filter == null ? '아직 공개된 퍼즐이 없어요' : '${_filter!.label} 퍼즐이 아직 없어요',
-                      description: '퍼즐이 등록되면 여기에 보여요.',
+                      description: '퍼즐이 등록되면 여기에 보여요',
                     ),
                   ),
                 ],
